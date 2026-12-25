@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KanaFlow Studio — Japanese Kana & Anki Trainer</title>
+  <!-- Google Fonts for Kana & UI with safe fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;700&family=Yuji+Syuku&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =====================================================================
+       CSS CUSTOM PROPERTIES & THEME PRESETS
+       ===================================================================== */
+    :root {
+      --bg-app: #fdf2f8;
+      --bg-surface: rgba(255, 255, 255, 0.88);
+      --bg-surface-2: rgba(252, 231, 243, 0.72);
+      --bg-elevated: #ffffff;
+      --text-primary: #1f1629;
+      --text-secondary: #5c4b6e;
+      --text-muted: #8b7a9e;
+      --accent: #ec4899;
+      --accent-2: #8b5cf6;
+      --accent-soft: rgba(236, 72, 153, 0.14);
+      --border: rgba(139, 92, 246, 0.18);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 12px 32px -12px rgba(88, 28, 135, 0.14);
+
+      /* Font variables */
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-kana: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif;
+
+      /* Image customization defaults */
+      --img-bg-opacity: 0.25;
+      --img-bg-blur: 0px;
+      --img-bg-fit: cover;
+      --img-bg-tint: rgba(253, 242, 248, 0.55);
+
+      --img-stage-opacity: 0.35;
+      --img-stage-blur: 0px;
+      --img-stage-fit: cover;
+      --img-stage-tint: rgba(15, 23, 42, 0.35);
+
+      --img-card-opacity: 0.14;
+      --img-card-blur: 0px;
+      --img-card-fit: cover;
+      --img-card-tint: rgba(255, 255, 255, 0.72);
+
+      --img-mascot-opacity: 1;
+      --img-mascot-blur: 0px;
+      --img-mascot-fit: contain;
+    }
+
+    [data-theme="crisp-light"] {
+      --bg-app: #f8fafc;
+      --bg-surface: rgba(255, 255, 255, 0.94);
+      --bg-surface-2: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-2: #0ea5e9;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --border: rgba(15, 23, 42, 0.12);
+      --shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    [data-theme="oled-dark"] {
+      --bg-app: #050508;
+      --bg-surface: rgba(15, 16, 24, 0.92);
+      --bg-surface-2: rgba(26, 27, 41, 0.85);
+      --bg-elevated: #141520;
+      --text-primary: #f4f4f8;
+      --text-secondary: #b8b8cc;
+      --text-muted: #7c7c96;
+      --accent: #f472b6;
+      --accent-2: #a78bfa;
+      --accent-soft: rgba(244, 114, 182, 0.16);
+      --border: rgba(255, 255, 255, 0.12);
+      --shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.75);
+    }
+
+    [data-theme="high-contrast"] {
+      --bg-app: #000000;
+      --bg-surface: #0a0a0a;
+      --bg-surface-2: #171717;
+      --bg-elevated: #121212;
+      --text-primary: #ffffff;
+      --text-secondary: #fde047;
+      --text-muted: #d4d4d4;
+      --accent: #38bdf8;
+      --accent-2: #facc15;
+      --accent-soft: rgba(56, 189, 248, 0.25);
+      --border: #ffffff;
+      --shadow: none;
+    }
+
+    [data-kana-font="sans"] { --font-kana: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif; }
+    [data-kana-font="serif"] { --font-kana: 'Shippori Mincho', 'Yu Mincho', serif; }
+    [data-kana-font="brush"] { --font-kana: 'Yuji Syuku', 'HGP行書体', cursive; }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: var(--font-ui);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-kana { font-family: var(--font-kana); }
+
+    /* Custom App Background Layer */
+    #app-bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: var(--img-bg-fit);
+      opacity: var(--img-bg-opacity);
+      filter: blur(var(--img-bg-blur));
+    }
+    #app-bg-tint {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: var(--img-bg-tint);
+    }
+
+    .surface {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      border-radius: 1rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .surface-texture::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: var(--card-texture-url, none);
+      background-size: var(--img-card-fit);
+      background-position: center;
+      opacity: var(--img-card-opacity);
+      filter: blur(var(--img-card-blur));
+      z-index: 0;
+    }
+    .surface-texture::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: var(--img-card-tint);
+      z-index: 0;
+    }
+    .surface > * { position: relative; z-index: 1; }
+
+    .surface-2 {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 0.65rem;
+      font-weight: 600;
+      font-size: 0.875rem;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--accent); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .btn-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Rhythm Lane Stage */
+    .rhythm-stage {
+      position: relative;
+      height: 400px;
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(30, 27, 75, 0.92));
+      color: #fff;
+    }
+    .rhythm-stage-bg {
+      position: absolute;
+      inset: 0;
+      background-size: var(--img-stage-fit);
+      background-position: center;
+      opacity: var(--img-stage-opacity);
+      filter: blur(var(--img-stage-blur));
+      pointer-events: none;
+    }
+    .rhythm-stage-tint {
+      position: absolute;
+      inset: 0;
+      background: var(--img-stage-tint);
+      pointer-events: none;
+    }
+    .rhythm-lanes {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 100%;
+    }
+    .rhythm-lane {
+      border-right: 1px dashed rgba(255, 255, 255, 0.16);
+      position: relative;
+    }
+    .rhythm-lane:last-child { border-right: none; }
+    .judgment-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 62px;
+      height: 4px;
+      background: linear-gradient(90deg, #38bdf8, #f472b6, #facc15);
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.85);
+      z-index: 3;
+    }
+    .falling-kana {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, 0);
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.75rem;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #f472b6;
+      color: #ffffff;
+      font-size: 1.75rem;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      z-index: 4;
+      white-space: nowrap;
+    }
+
+    /* Corner Mascot Slot */
+    #mascot-slot {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      width: 84px;
+      height: 84px;
+      z-index: 35;
+      pointer-events: none;
+      display: none;
+    }
+    #mascot-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: var(--img-mascot-fit);
+      opacity: var(--img-mascot-opacity);
+      filter: blur(var(--img-mascot-blur));
+      border-radius: 1rem;
+    }
+
+    /* Heatmap matrix cells */
+    .kana-cell {
+      border: 1px solid var(--border);
+      border-radius: 0.55rem;
+      padding: 0.35rem 0.25rem;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+      min-height: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .kana-cell:hover { transform: scale(1.04); border-color: var(--accent); }
+    .kana-cell.locked { opacity: 0.45; cursor: not-allowed; }
+
+    /* Toast notification */
+    #toast-container {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--accent);
+      padding: 0.55rem 1rem;
+      border-radius: 0.75rem;
+      box-shadow: var(--shadow);
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body data-theme="pastel-kawaii" data-kana-font="sans">
+  <!-- Background Image Layers -->
+  <div id="app-bg-layer" aria-hidden="true"></div>
+  <div id="app-bg-tint" aria-hidden="true"></div>
+
+  <!-- Optional Corner Mascot Slot -->
+  <div id="mascot-slot" aria-hidden="true">
+    <img id="mascot-img" alt="Mascot avatar" />
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" role="status" aria-live="polite"></div>
+
+  <!-- Main Layout -->
+  <div class="relative z-10 max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-5 space-y-4">
+    <!-- 1. HEADER & TOP NAVIGATION -->
+    <header class="surface p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xl font-kana"
+             style="background: linear-gradient(135deg, var(--accent), var(--accent-2));">
+          あ
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">KanaFlow Studio</h1>
+          <p class="text-xs mt-1" style="color: var(--text-muted);">Hiragana • Katakana • Rhythm • Anki SRS</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <nav class="flex flex-wrap items-center gap-1.5" aria-label="Primary modes">
+        <button class="btn nav-btn btn-active" data-mode="dashboard">Matrix</button>
+        <button class="btn nav-btn" data-mode="drill">Drill & Context</button>
+        <button class="btn nav-btn" data-mode="rhythm">Rhythm Lane</button>
+        <button class="btn nav-btn" data-mode="zen">Zen Typing</button>
+        <button class="btn nav-btn" data-mode="anki">Anki SRS</button>
+      </nav>
+
+      <!-- Quick Controls -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <select id="theme-select" class="btn text-xs" aria-label="Theme preset">
+          <option value="pastel-kawaii">Pastel Kawaii</option>
+          <option value="crisp-light">Crisp Light</option>
+          <option value="oled-dark">OLED Dark</option>
+          <option value="high-contrast">High-Contrast</option>
+        </select>
+        <select id="font-select" class="btn text-xs" aria-label="Kana font">
+          <option value="sans">Noto Sans JP</option>
+          <option value="serif">Shippori Mincho</option>
+          <option value="brush">Yuji Syuku</option>
+        </select>
+        <button id="mute-toggle-btn" class="btn text-xs" title="Toggle Audio">🔊 Audio</button>
+        <button id="sandbox-toggle-btn" class="btn text-xs" title="Unlock all progressive gates">🔓 Gates: Locked</button>
+        <button id="customize-btn" class="btn btn-primary text-xs">✨ Customize</button>
+      </div>
+    </header>
+
+    <!-- 2. MULTI-METER PROGRESS & ANALYTICS STRIP -->
+    <section class="surface surface-texture p-3 sm:p-4 space-y-3" aria-label="Progress analytics">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="progress-meters"></div>
+
+      <!-- Post-Session Debrief Bar -->
+      <div class="surface-2 p-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center gap-3">
+          <span><strong>Slowest Mora:</strong> <span id="debrief-slowest">—</span></span>
+          <span><strong>Top Miss:</strong> <span id="debrief-miss">—</span></span>
+          <span><strong>Session Accuracy:</strong> <span id="debrief-acc">100%</span></span>
+        </div>
+        <button id="debrief-next-btn" class="btn text-xs py-1 px-2.5">Recommended Drill →</button>
+      </div>
+    </section>
+
+    <!-- MODE 1: DASHBOARD / MATRIX -->
+    <section id="view-dashboard" class="mode-view space-y-4">
+      <div class="surface surface-texture p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Gojūon Matrix & Latency Heatmap</h2>
+            <p class="text-xs" style="color: var(--text-muted);">Click any unlocked kana to hear pronunciation & jump to drill. Colors show reaction hesitation (ms).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="matrix-script" class="btn text-xs">
+              <option value="hiragana">Hiragana (ひらがな)</option>
+              <option value="katakana">Katakana (カタカナ)</option>
+            </select>
+            <select id="matrix-category" class="btn text-xs">
+              <option value="all">All Categories</option>
+              <option value="basic">Basic Gojūon</option>
+              <option value="dakuten">Dakuten / Handakuten (が-ぽ)</option>
+              <option value="yoon">Yōon (きゃ-ぴょ)</option>
+              <option value="sokuon">Small っ (Gemination)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Gate status banners -->
+        <div id="gate-banners" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+
+        <!-- Matrix Grid -->
+        <div id="kana-matrix-grid" class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- MODE 2: KANA DRILL & CONTEXT READER -->
+    <section id="view-drill" class="mode-view hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Isolated Kana Drill Card -->
+        <div class="surface surface-texture p-5 lg:col-span-2 flex flex-col items-center justify-between gap-4 min-h-[340px]">
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <select id="drill-script" class="btn text-xs">
+                <option value="hiragana">Hiragana</option>
+                <option value="katakana">Katakana</option>
+                <option value="mixed">Mixed Unlocked</option>
+              </select>
+              <span id="drill-gate-badge" class="px-2 py-1 rounded-full font-semibold" style="background: var(--accent-soft); color: var(--accent);">Basic</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span>Streak: <strong id="drill-streak">0</strong></span>
+              <span>Last Latency: <strong id="drill-latency">—</strong></span>
+            </div>
+          </div>
+
+          <div class="text-center space-y-2">
+            <div id="drill-kana" class="font-kana text-7xl sm:text-8xl font-bold select-none">あ</div>
+            <div class="flex items-center justify-center gap-2">
+              <button id="drill-speak-btn" class="btn text-xs">🔊 Pronounce (ja-JP)</button>
+              <button id="drill-hint-btn" class="btn text-xs">💡 Hint</button>
+            </div>
+            <div id="drill-hint-text" class="text-sm font-semibold h-5" style="color: var(--accent);"></div>
+          </div>
+
+          <form id="drill-form" class="w-full max-w-sm flex gap-2">
+            <input id="drill-input" type="text" autocomplete="off" autocapitalize="off"
+                   placeholder="Type romaji (e.g. a, ka, kyo)..."
+                   class="flex-1 px-3.5 py-2.5 rounded-xl border text-center font-semibold focus:outline-none"
+                   style="background: var(--bg-elevated); border-color: var(--border); color: var(--text-primary);" />
+            <button type="submit" class="btn btn-primary">Check</button>
+          </form>
+        </div>
+
+        <!-- Context-Snippet Kana Reader -->
+        <div class="surface surface-texture p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base">Context Snippet Reader</h3>
+              <button id="context-toggle-romaji" class="btn text-xs">Romaji: ON</button>
+            </div>
+            <div class="surface-2 p-4 text-center space-y-2">
+              <div id="context-word" class="font-kana text-4xl font-bold">ねこ</div>
+              <div id="context-meaning" class="text-sm font-medium" style="color: var(--text-secondary);">cat (real word)</div>
+              <div id="context-romaji" class="text-xs font-mono" style="color: var(--accent);">ne-ko</div>
+            </div>
+            <div>
+              <div class="text-xs font-semibold mb-1.5" style="color: var(--text-muted);">Mora Breakdown</div>
+              <div id="context-mora-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button id="context-speak-btn" class="btn flex-1">🔊 Speak Word</button>
+            <button id="context-next-btn" class="btn btn-primary flex-1">Next Snippet →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 3: RHYTHM LANE TRAINER -->
+    <section id="view-rhythm" class="mode-view hidden space-y-4">
+      <div class="surface p-4 space-y-3">
+        <!-- Rhythm Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="rhythm-start-btn" class="btn btn-primary">▶ Start Run</button>
+            <button id="rhythm-boss-btn" class="btn" style="border-color: var(--danger); color: var(--danger);">⚡ Boss Rush (60s)</button>
+            <button id="rhythm-stop-btn" class="btn">⏹ Stop</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="flex items-center gap-1">BPM: <input id="rhythm-bpm" type="range" min="60" max="160" value="85" class="w-24" /> <span id="rhythm-bpm-val">85</span></label>
+            <label class="flex items-center gap-1"><input id="rhythm-ramp" type="checkbox" checked /> Ramp</label>
+            <select id="rhythm-window" class="btn text-xs">
+              <option value="lenient">Lenient Window</option>
+              <option value="strict">Strict Window</option>
+            </select>
+            <select id="rhythm-layout" class="btn text-xs">
+              <option value="qwerty">QWERTY Romaji</option>
+              <option value="direct-hint">Direct Kana-Key Hints</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Score & Pomodoro Strip -->
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm surface-2 px-3 py-2">
+          <div class="flex flex-wrap items-center gap-4">
+            <span>Score: <strong id="rhythm-score">0</strong></span>
+            <span>Combo: <strong id="rhythm-combo">0</strong>x</span>
+            <span>Acc: <strong id="rhythm-acc">100%</strong></span>
+            <span id="rhythm-judgment" class="font-bold" style="color: var(--accent);">READY</span>
+          </div>
+          <!-- Embedded Compact Pomodoro Timer -->
+          <div class="flex items-center gap-2">
+            <span>Focus Timer: <strong id="pomodoro-display">25:00</strong></span>
+            <button id="pomodoro-toggle-btn" class="btn text-xs py-1 px-2">Start</button>
+            <button id="pomodoro-reset-btn" class="btn text-xs py-1 px-2">Reset</button>
+          </div>
+        </div>
+        <div id="pomodoro-summary" class="hidden text-xs px-3 py-2 rounded-lg" style="background: var(--accent-soft); color: var(--accent);"></div>
+
+        <!-- 4-Lane Falling Kana Stage -->
+        <div class="rhythm-stage">
+          <div class="rhythm-stage-bg"></div>
+          <div class="rhythm-stage-tint"></div>
+          <div class="judgment-line"></div>
+          <div class="rhythm-lanes" id="rhythm-lanes">
+            <div class="rhythm-lane" data-lane="0"></div>
+            <div class="rhythm-lane" data-lane="1"></div>
+            <div class="rhythm-lane" data-lane="2"></div>
+            <div class="rhythm-lane" data-lane="3"></div>
+          </div>
+        </div>
+
+        <!-- Touch / On-Screen Pads + Romaji Input -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 items-center">
+          <input id="rhythm-input" type="text" autocomplete="off" placeholder="Type romaji & press Enter/Space..."
+                 class="md:col-span-2 px-3.5 py-2.5 rounded-xl border font-semibold"
+                 style="background: var(--bg-elevated); border-color: var(--border); color: var(--text-primary);" />
+          <div id="rhythm-touch-pads" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <!-- Customizable Keybind Overrides -->
+        <details class="surface-2 p-3 text-xs">
+          <summary class="cursor-pointer font-semibold">Custom Keybind Overrides (click to edit)</summary>
+          <div id="keybind-overrides" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 mt-2"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- MODE 4: ZEN TYPING MODE -->
+    <section id="view-zen" class="mode-view hidden">
+      <div class="surface surface-texture p-8 sm:p-12 flex flex-col items-center justify-center gap-6 min-h-[420px]">
+        <div class="flex items-center gap-3 text-xs">
+          <button id="zen-hint-toggle" class="btn text-xs">Mora Hints: ON</button>
+          <span>Latency: <strong id="zen-latency">—</strong></span>
+          <span>Solved: <strong id="zen-count">0</strong></span>
+        </div>
+        <div id="zen-prompt" class="font-kana text-6xl sm:text-8xl font-bold tracking-wider">さくら</div>
+        <div id="zen-romaji" class="text-lg font-mono" style="color: var(--text-muted);">sa-ku-ra</div>
+        <input id="zen-input" type="text" autocomplete="off" placeholder="Flow type romaji..."
+               class="w-full max-w-md px-4 py-3 rounded-2xl border text-center text-lg font-semibold focus:outline-none"
+               style="background: var(--bg-elevated); border-color: var(--border); color: var(--text-primary);" />
+      </div>
+    </section>
+
+    <!-- MODE 5: ANKI VOCABULARY SRS -->
+    <section id="view-anki" class="mode-view hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Deck Manager & Importer -->
+        <div class="surface p-4 space-y-3">
+          <h2 class="font-bold text-base">Decks & Import</h2>
+          <div id="anki-deck-list" class="space-y-1.5"></div>
+          <div class="surface-2 p-3 space-y-2 text-xs">
+            <div class="font-semibold">Import .apkg / CSV / TSV / JSON</div>
+            <input id="anki-file-input" type="file" accept=".apkg,.csv,.tsv,.json,.txt" class="w-full text-xs" />
+            <p style="color: var(--text-muted);">
+              CSV/TSV format: <code>front,back,reading,note</code>. For <code>.apkg</code>, best-effort ZIP/media extraction runs client-side; if SQLite binary isn't decodable in-browser, use CSV/JSON export fallback.
+            </p>
+          </div>
+        </div>
+
+        <!-- SRS Review Card -->
+        <div class="surface surface-texture p-6 lg:col-span-2 flex flex-col justify-between gap-5 min-h-[360px]">
+          <div class="flex items-center justify-between text-xs">
+            <span id="anki-active-deck-name" class="font-bold">Deck</span>
+            <span id="anki-due-count" style="color: var(--accent);">0 due</span>
+          </div>
+
+          <div id="anki-card-area" class="text-center space-y-3 my-auto">
+            <div id="anki-front" class="font-kana text-5xl sm:text-6xl font-bold">ねこ</div>
+            <div id="anki-reading" class="text-sm font-mono" style="color: var(--accent);">neko</div>
+            <div id="anki-back" class="hidden text-xl font-semibold" style="color: var(--text-secondary);">cat</div>
+            <div id="anki-note" class="hidden text-xs" style="color: var(--text-muted);"></div>
+            <div class="space-y-1 pt-2">
+              <div class="text-xs" style="color: var(--text-muted);">Kana Mastery Breakdown:</div>
+              <div id="anki-kana-chips" class="flex flex-wrap justify-center gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <button id="anki-show-btn" class="btn btn-primary w-full py-2.5">Show Answer</button>
+            <div id="anki-rating-row" class="hidden grid grid-cols-4 gap-2">
+              <button class="btn anki-rate" data-q="1">Again (1)</button>
+              <button class="btn anki-rate" data-q="2">Hard (2)</button>
+              <button class="btn btn-primary anki-rate" data-q="3">Good (3)</button>
+              <button class="btn anki-rate" data-q="4">Easy (4)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CUSTOMIZATION DRAWER (SLIDE-OVER) -->
+  <aside id="customize-drawer" class="fixed top-0 right-0 h-full w-full max-w-md z-50 translate-x-full transition-transform duration-200 surface p-5 overflow-y-auto space-y-5" aria-label="Customization Drawer">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-bold">Studio Customization</h2>
+      <button id="close-customize-btn" class="btn text-xs">✕ Close</button>
+    </div>
+
+    <!-- Audio Mixer -->
+    <div class="surface-2 p-3.5 space-y-2.5 text-xs">
+      <div class="font-bold text-sm">Audio Mixer</div>
+      <label class="flex items-center justify-between">
+        <span><input id="speech-enabled" type="checkbox" checked /> Web Speech (ja-JP)</span>
+        <input id="speech-vol" type="range" min="0" max="1" step="0.05" value="0.9" class="w-28" />
+      </label>
+      <label class="flex items-center justify-between">
+        <span>Keystroke & Judgment Chimes</span>
+        <input id="sfx-vol" type="range" min="0" max="1" step="0.05" value="0.45" class="w-28" />
+      </label>
+    </div>
+
+    <!-- Image Upload Slots -->
+    <div class="surface-2 p-3.5 space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-sm">Image Slots (IndexedDB)</span>
+        <button id="reset-images-btn" class="btn text-xs py-1 px-2">Reset Images</button>
+      </div>
+      <p style="color: var(--text-muted);">Files &gt; 2MB trigger a storage warning. Supports opacity, blur, fit, and tint.</p>
+
+      <div id="image-slots-controls" class="space-y-3"></div>
+    </div>
+
+    <!-- Backup & Reset -->
+    <div class="surface-2 p-3.5 space-y-2 text-xs">
+      <div class="font-bold text-sm">Persistence & Backup</div>
+      <div class="flex flex-wrap gap-2">
+        <button id="export-json-btn" class="btn text-xs">Export JSON Backup</button>
+        <label class="btn text-xs cursor-pointer">
+          Import JSON <input id="import-json-input" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="reset-progress-btn" class="btn text-xs" style="border-color: var(--danger); color: var(--danger);">Reset Progress</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /* =====================================================================
+       MODULE 1: KANA DATASET & CONTEXT SNIPPETS
+       ===================================================================== */
+    const KANA_DATA = [
+      // Basic Gojūon
+      { id: 'a', h: 'あ', k: 'ア', r: 'a', cat: 'basic', row: 'a' },
+      { id: 'i', h: 'い', k: 'イ', r: 'i', cat: 'basic', row: 'a' },
+      { id: 'u', h: 'う', k: 'ウ', r: 'u', cat: 'basic', row: 'a' },
+      { id: 'e', h: 'え', k: 'エ', r: 'e', cat: 'basic', row: 'a' },
+      { id: 'o', h: 'お', k: 'オ', r: 'o', cat: 'basic', row: 'a' },
+      { id: 'ka', h: 'か', k: 'カ', r: 'ka', cat: 'basic', row: 'k' },
+      { id: 'ki', h: 'き', k: 'キ', r: 'ki', cat: 'basic', row: 'k' },
+      { id: 'ku', h: 'く', k: 'ク', r: 'ku', cat: 'basic', row: 'k' },
+      { id: 'ke', h: 'け', k: 'ケ', r: 'ke', cat: 'basic', row: 'k' },
+      { id: 'ko', h: 'こ', k: 'コ', r: 'ko', cat: 'basic', row: 'k' },
+      { id: 'sa', h: 'さ', k: 'サ', r: 'sa', cat: 'basic', row: 's' },
+      { id: 'shi', h: 'し', k: 'シ', r: 'shi', cat: 'basic', row: 's' },
+      { id: 'su', h: 'す', k: 'ス', r: 'su', cat: 'basic', row: 's' },
+      { id: 'se', h: 'せ', k: 'セ', r: 'se', cat: 'basic', row: 's' },
+      { id: 'so', h: 'そ', k: 'ソ', r: 'so', cat: 'basic', row: 's' },
+      { id: 'ta', h: 'た', k: 'タ', r: 'ta', cat: 'basic', row: 't' },
+      { id: 'chi', h: 'ち', k: 'チ', r: 'chi', cat: 'basic', row: 't' },
+      { id: 'tsu', h: 'つ', k: 'ツ', r: 'tsu', cat: 'basic', row: 't' },
+      { id: 'te', h: 'て', k: 'テ', r: 'te', cat: 'basic', row: 't' },
+      { id: 'to', h: 'と', k: 'ト', r: 'to', cat: 'basic', row: 't' },
+      { id: 'na', h: 'な', k: 'ナ', r: 'na', cat: 'basic', row: 'n' },
+      { id: 'ni', h: 'に', k: 'ニ', r: 'ni', cat: 'basic', row: 'n' },
+      { id: 'nu', h: 'ぬ', k: 'ヌ', r: 'nu', cat: 'basic', row: 'n' },
+      { id: 'ne', h: 'ね', k: 'ネ', r: 'ne', cat: 'basic', row: 'n' },
+      { id: 'no', h: 'の', k: 'ノ', r: 'no', cat: 'basic', row: 'n' },
+      { id: 'ha', h: 'は', k: 'ハ', r: 'ha', cat: 'basic', row: 'h' },
+      { id: 'hi', h: 'ひ', k: 'ヒ', r: 'hi', cat: 'basic', row: 'h' },
+      { id: 'fu', h: 'ふ', k: 'フ', r: 'fu', cat: 'basic', row: 'h' },
+      { id: 'he', h: 'へ', k: 'ヘ', r: 'he', cat: 'basic', row: 'h' },
+      { id: 'ho', h: 'ほ', k: 'ホ', r: 'ho', cat: 'basic', row: 'h' },
+      { id: 'ma', h: 'ま', k: 'マ', r: 'ma', cat: 'basic', row: 'm' },
+      { id: 'mi', h: 'み', k: 'ミ', r: 'mi', cat: 'basic', row: 'm' },
+      { id: 'mu', h: 'む', k: 'ム', r: 'mu', cat: 'basic', row: 'm' },
+      { id: 'me', h: 'め', k: 'メ', r: 'me', cat: 'basic', row: 'm' },
+      { id: 'mo', h: 'も', k: 'モ', r: 'mo', cat: 'basic', row: 'm' },
+      { id: 'ya', h: 'や', k: 'ヤ', r: 'ya', cat: 'basic', row: 'y' },
+      { id: 'yu', h: 'ゆ', k: 'ユ', r: 'yu', cat: 'basic', row: 'y' },
+      { id: 'yo', h: 'よ', k: 'ヨ', r: 'yo', cat: 'basic', row: 'y' },
+      { id: 'ra', h: 'ら', k: 'ラ', r: 'ra', cat: 'basic', row: 'r' },
+      { id: 'ri', h: 'り', k: 'リ', r: 'ri', cat: 'basic', row: 'r' },
+      { id: 'ru', h: 'る', k: 'ル', r: 'ru', cat: 'basic', row: 'r' },
+      { id: 're', h: 'れ', k: 'レ', r: 're', cat: 'basic', row: 'r' },
+      { id: 'ro', h: 'ろ', k: 'ロ', r: 'ro', cat: 'basic', row: 'r' },
+      { id: 'wa', h: 'わ', k: 'ワ', r: 'wa', cat: 'basic', row: 'w' },
+      { id: 'wo', h: 'を', k: 'ヲ', r: 'wo', cat: 'basic', row: 'w' },
+      { id: 'n', h: 'ん', k: 'ン', r: 'n', cat: 'basic', row: 'w' },
+
+      // Dakuten / Handakuten
+      { id: 'ga', h: 'が', k: 'ガ', r: 'ga', cat: 'dakuten', row: 'g' },
+      { id: 'gi', h: 'ぎ', k: 'ギ', r: 'gi', cat: 'dakuten', row: 'g' },
+      { id: 'gu', h: 'ぐ', k: 'グ', r: 'gu', cat: 'dakuten', row: 'g' },
+      { id: 'ge', h: 'げ', k: 'ゲ', r: 'ge', cat: 'dakuten', row: 'g' },
+      { id: 'go', h: 'ご', k: 'ゴ', r: 'go', cat: 'dakuten', row: 'g' },
+      { id: 'za', h: 'ざ', k: 'ザ', r: 'za', cat: 'dakuten', row: 'z' },
+      { id: 'ji', h: 'じ', k: 'ジ', r: 'ji', cat: 'dakuten', row: 'z' },
+      { id: 'zu', h: 'ず', k: 'ズ', r: 'zu', cat: 'dakuten', row: 'z' },
+      { id: 'ze', h: 'ぜ', k: 'ゼ', r: 'ze', cat: 'dakuten', row: 'z' },
+      { id: 'zo', h: 'ぞ', k: 'ゾ', r: 'zo', cat: 'dakuten', row: 'z' },
+      { id: 'da', h: 'だ', k: 'ダ', r: 'da', cat: 'dakuten', row: 'd' },
+      { id: 'de', h: 'で', k: 'デ', r: 'de', cat: 'dakuten', row: 'd' },
+      { id: 'do', h: 'ど', k: 'ド', r: 'do', cat: 'dakuten', row: 'd' },
+      { id: 'ba', h: 'ば', k: 'バ', r: 'ba', cat: 'dakuten', row: 'b' },
+      { id: 'bi', h: 'び', k: 'ビ', r: 'bi', cat: 'dakuten', row: 'b' },
+      { id: 'bu', h: 'ぶ', k: 'ブ', r: 'bu', cat: 'dakuten', row: 'b' },
+      { id: 'be', h: 'べ', k: 'ベ', r: 'be', cat: 'dakuten', row: 'b' },
+      { id: 'bo', h: 'ぼ', k: 'ボ', r: 'bo', cat: 'dakuten', row: 'b' },
+      { id: 'pa', h: 'ぱ', k: 'パ', r: 'pa', cat: 'dakuten', row: 'p' },
+      { id: 'pi', h: 'ぴ', k: 'ピ', r: 'pi', cat: 'dakuten', row: 'p' },
+      { id: 'pu', h: 'ぷ', k: 'プ', r: 'pu', cat: 'dakuten', row: 'p' },
+      { id: 'pe', h: 'ぺ', k: 'ペ', r: 'pe', cat: 'dakuten', row: 'p' },
+      { id: 'po', h: 'ぽ', k: 'ポ', r: 'po', cat: 'dakuten', row: 'p' },
+
+      // Yōon
+      { id: 'kya', h: 'きゃ', k: 'キャ', r: 'kya', cat: 'yoon', row: 'ky' },
+      { id: 'kyu', h: 'きゅ', k: 'キュ', r: 'kyu', cat: 'yoon', row: 'ky' },
+      { id: 'kyo', h: 'きょ', k: 'キョ', r: 'kyo', cat: 'yoon', row: 'ky' },
+      { id: 'sha', h: 'しゃ', k: 'シャ', r: 'sha', cat: 'yoon', row: 'sh' },
+      { id: 'shu', h: 'しゅ', k: 'シュ', r: 'shu', cat: 'yoon', row: 'sh' },
+      { id: 'sho', h: 'しょ', k: 'ショ', r: 'sho', cat: 'yoon', row: 'sh' },
+      { id: 'cha', h: 'ちゃ', k: 'チャ', r: 'cha', cat: 'yoon', row: 'ch' },
+      { id: 'chu', h: 'ちゅ', k: 'チュ', r: 'chu', cat: 'yoon', row: 'ch' },
+      { id: 'cho', h: 'ちょ', k: 'チョ', r: 'cho', cat: 'yoon', row: 'ch' },
+      { id: 'nya', h: 'にゃ', k: 'ニャ', r: 'nya', cat: 'yoon', row: 'ny' },
+      { id: 'nyu', h: 'にゅ', k: 'ニュ', r: 'nyu', cat: 'yoon', row: 'ny' },
+      { id: 'nyo', h: 'にょ', k: 'ニョ', r: 'nyo', cat: 'yoon', row: 'ny' },
+      { id: 'hya', h: 'ひゃ', k: 'ヒャ', r: 'hya', cat: 'yoon', row: 'hy' },
+      { id: 'hyu', h: 'ひゅ', k: 'ヒュ', r: 'hyu', cat: 'yoon', row: 'hy' },
+      { id: 'hyo', h: 'ひょ', k: 'ヒョ', r: 'hyo', cat: 'yoon', row: 'hy' },
+      { id: 'mya', h: 'みゃ', k: 'ミャ', r: 'mya', cat: 'yoon', row: 'my' },
+      { id: 'myu', h: 'みゅ', k: 'ミュ', r: 'myu', cat: 'yoon', row: 'my' },
+      { id: 'myo', h: 'みょ', k: 'ミョ', r: 'myo', cat: 'yoon', row: 'my' },
+      { id: 'rya', h: 'りゃ', k: 'リャ', r: 'rya', cat: 'yoon', row: 'ry' },
+      { id: 'ryu', h: 'りゅ', k: 'リュ', r: 'ryu', cat: 'yoon', row: 'ry' },
+      { id: 'ryo', h: 'りょ', k: 'リョ', r: 'ryo', cat: 'yoon', row: 'ry' },
+      { id: 'gya', h: 'ぎゃ', k: 'ギャ', r: 'gya', cat: 'yoon', row: 'gy' },
+      { id: 'ja', h: 'じゃ', k: 'ジャ', r: 'ja', cat: 'yoon', row: 'j' },
+      { id: 'ju', h: 'じゅ', k: 'ジュ', r: 'ju', cat: 'yoon', row: 'j' },
+      { id: 'jo', h: 'じょ', k: 'ジョ', r: 'jo', cat: 'yoon', row: 'j' },
+      { id: 'bya', h: 'びゃ', k: 'ビャ', r: 'bya', cat: 'yoon', row: 'by' },
+      { id: 'pya', h: 'ぴゃ', k: 'ピャ', r: 'pya', cat: 'yoon', row: 'py' },
+
+      // Sokuon (small tsu gemination)
+      { id: 'sokuon_h', h: 'っ', k: 'ッ', r: 'ltu', cat: 'sokuon', row: 's' }
+    ];
+
+    const CONTEXT_SNIPPETS = [
+      { word: 'ねこ', romaji: 'ne-ko', meaning: 'cat (real word)', mora: ['ね', 'こ'] },
+      { word: 'ラーメン', romaji: 'ra-a-me-n', meaning: 'ramen (loanword)', mora: ['ラ', 'ー', 'メ', 'ン'] },
+      { word: 'ドキドキ', romaji: 'do-ki-do-ki', meaning: 'heart pounding (onomatopoeia)', mora: ['ド', 'キ', 'ド', 'キ'] },
+      { word: 'がっこう', romaji: 'ga-k-ko-u', meaning: 'school (gemination)', mora: ['が', 'っ', 'こ', 'う'] },
+      { word: 'きゃっぷ', romaji: 'kya-p-pu', meaning: 'cap (yōon + sokuon)', mora: ['きゃ', 'っ', 'ぷ'] },
+      { word: 'ざっし', romaji: 'za-s-shi', meaning: 'magazine (sokuon)', mora: ['ざ', 'っ', 'し'] },
+      { word: 'すし', romaji: 'su-shi', meaning: 'sushi (real word)', mora: ['す', 'し'] },
+      { word: 'りんご', romaji: 'ri-n-go', meaning: 'apple (dakuten)', mora: ['り', 'ん', 'ご'] },
+      { word: 'ケーキ', romaji: 'ke-e-ki', meaning: 'cake (loanword)', mora: ['ケ', 'ー', 'キ'] },
+      { word: 'わくわく', romaji: 'wa-ku-wa-ku', meaning: 'excited (onomatopoeia)', mora: ['わ', 'く', 'わ', 'く'] }
+    ];
+
+    const ZEN_WORDS = [
+      { kana: 'さくら', romaji: 'sakura' },
+      { kana: 'ゆき', romaji: 'yuki' },
+      { kana: 'ほし', romaji: 'hoshi' },
+      { kana: 'コーヒー', romaji: 'koohii' },
+      { kana: 'みらい', romaji: 'mirai' },
+      { kana: 'かぜ', romaji: 'kaze' }
+    ];
+
+    const STARTER_DECKS = [
+      {
+        id: 'deck-hiragana-everyday',
+        name: 'Hiragana Everyday Words',
+        cards: [
+          { id: 'h1', front: 'みず', reading: 'mizu', back: 'water', note: 'Basic noun', reps: 0, interval: 0, ease: 2.5, due: 0 },
+          { id: 'h2', front: 'たべる', reading: 'taberu', back: 'to eat', note: 'Ichidan verb', reps: 0, interval: 0, ease: 2.5, due: 0 },
+          { id: 'h3', front: 'あさ', reading: 'asa', back: 'morning', note: 'Time expression', reps: 0, interval: 0, ease: 2.5, due: 0 },
+          { id: 'h4', front: 'せんせい', reading: 'sensei', back: 'teacher', note: 'Honorific title', reps: 0, interval: 0, ease: 2.5, due: 0 }
+        ]
+      },
+      {
+        id: 'deck-katakana-cafe',
+        name: 'Katakana Cafe & Loanwords',
+        cards: [
+          { id: 'k1', front: 'パン', reading: 'pan', back: 'bread', note: 'From Portuguese pão', reps: 0, interval: 0, ease: 2.5, due: 0 },
+          { id: 'k2', front: 'ミルク', reading: 'miruku', back: 'milk', note: 'Loanword', reps: 0, interval: 0, ease: 2.5, due: 0 },
+          { id: 'k3', front: 'アイス', reading: 'aisu', back: 'ice cream / iced', note: 'Shortened loanword', reps: 0, interval: 0, ease: 2.5, due: 0 },
+          { id: 'k4', front: 'ホテル', reading: 'hoteru', back: 'hotel', note: 'Loanword', reps: 0, interval: 0, ease: 2.5, due: 0 }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+       MODULE 2: INDEXEDDB + LOCALSTORAGE PERSISTENCE
+       ===================================================================== */
+    const DB_NAME = 'KanaFlowStudioDB';
+    const DB_VERSION = 1;
+    let idb = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
+          if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
+        };
+        req.onsuccess = () => { idb = req.result; resolve(idb); };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSet(store, key, value) {
+      if (!idb) await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(store, 'readwrite');
+        tx.objectStore(store).put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGet(store, key) {
+      if (!idb) await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(store, 'readonly');
+        const req = tx.objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    const STORAGE_KEY = 'kanaflow_state_v1';
+    const defaultState = () => ({
+      theme: 'pastel-kawaii',
+      kanaFont: 'sans',
+      sandbox: false,
+      muted: false,
+      speechEnabled: true,
+      speechVol: 0.9,
+      sfxVol: 0.45,
+      stats: {}, // id -> { attempts, correct, history: [0|1], latencies: [ms], misses }
+      session: { attempts: 0, correct: 0, misses: {} },
+      keybinds: { a: 'a', ka: 'ka', shi: 'shi', tsu: 'tsu' },
+      decks: STARTER_DECKS,
+      activeDeckId: STARTER_DECKS[0].id,
+      imageSettings: {
+        bg: { opacity: 0.25, blur: 0, fit: 'cover', tint: 'rgba(253,242,248,0.55)' },
+        stage: { opacity: 0.35, blur: 0, fit: 'cover', tint: 'rgba(15,23,42,0.35)' },
+        card: { opacity: 0.14, blur: 0, fit: 'cover', tint: 'rgba(255,255,255,0.72)' },
+        mascot: { opacity: 1, blur: 0, fit: 'contain', tint: 'transparent' }
+      }
+    });
+
+    let state = defaultState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        idbSet('state', 'main', state).catch(() => {});
+      } catch (e) {
+        showToast('Storage quota warning: could not save to localStorage.');
+      }
+    }
+
+    async function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) state = { ...defaultState(), ...JSON.parse(raw) };
+      } catch {}
+      try {
+        await openDB();
+        const dbState = await idbGet('state', 'main');
+        if (dbState && (!localStorage.getItem(STORAGE_KEY))) state = { ...defaultState(), ...dbState };
+      } catch {}
+    }
+
+    /* =====================================================================
+       MODULE 3: AUDIO ENGINE (WEB SPEECH + WEB AUDIO API SFX)
+       ===================================================================== */
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+
+    function playChime(type = 'hit') {
+      if (state.muted || state.sfxVol <= 0) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === 'miss' ? 'sawtooth' : 'sine';
+        const now = ctx.currentTime;
+        const freq = type === 'hit' ? 660 : type === 'perfect' ? 880 : 210;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.14 * state.sfxVol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } catch {}
+    }
+
+    function speakJapanese(text) {
+      if (state.muted || !state.speechEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ja-JP';
+        utter.volume = state.speechVol;
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    }
+
+    /* =====================================================================
+       MODULE 4: PROGRESSIVE UNLOCK GATES & ANALYTICS
+       ===================================================================== */
+    function getCategoryAccuracy(cat) {
+      const items = KANA_DATA.filter(k => k.cat === cat);
+      let hist = [];
+      items.forEach(k => {
+        const s = state.stats[k.id];
+        if (s && s.history) hist = hist.concat(s.history);
+      });
+      if (hist.length === 0) return { acc: 0, attempts: 0 };
+      const recent = hist.slice(-24);
+      const sum = recent.reduce((a, b) => a + b, 0);
+      return { acc: Math.round((sum / recent.length) * 100), attempts: hist.length };
+    }
+
+    function isCategoryUnlocked(cat) {
+      if (cat === 'basic' || state.sandbox) return true;
+      const basic = getCategoryAccuracy('basic');
+      const dakuten = getCategoryAccuracy('dakuten');
+      if (cat === 'dakuten') return basic.attempts >= 8 && basic.acc >= 90;
+      if (cat === 'yoon') return dakuten.attempts >= 8 && dakuten.acc >= 90;
+      if (cat === 'sokuon') return dakuten.attempts >= 8 && dakuten.acc >= 90;
+      return false;
+    }
+
+    function getKanaMastery(id) {
+      const s = state.stats[id];
+      if (!s || !s.attempts) return 0;
+      const acc = s.correct / s.attempts;
+      return Math.min(1, acc * Math.min(1, s.attempts / 5));
+    }
+
+    function getAvgLatency(id) {
+      const s = state.stats[id];
+      if (!s || !s.latencies || !s.latencies.length) return null;
+      return Math.round(s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length);
+    }
+
+    function recordAttempt(kanaId, correct, latencyMs) {
+      if (!state.stats[kanaId]) state.stats[kanaId] = { attempts: 0, correct: 0, history: [], latencies: [], misses: 0 };
+      const s = state.stats[kanaId];
+      s.attempts += 1;
+      if (correct) {
+        s.correct += 1;
+        if (typeof latencyMs === 'number' && latencyMs > 0 && latencyMs < 15000) {
+          s.latencies.push(latencyMs);
+          if (s.latencies.length > 20) s.latencies.shift();
+        }
+      } else {
+        s.misses += 1;
+      }
+      s.history.push(correct ? 1 : 0);
+      if (s.history.length > 20) s.history.shift();
+
+      state.session.attempts += 1;
+      if (correct) state.session.correct += 1;
+      else state.session.misses[kanaId] = (state.session.misses[kanaId] || 0) + 1;
+
+      saveState();
+      renderMetersAndDebrief();
+    }
+
+    function renderMetersAndDebrief() {
+      const basicIds = KANA_DATA.filter(k => k.cat === 'basic').map(k => k.id);
+      const dakIds = KANA_DATA.filter(k => k.cat === 'dakuten').map(k => k.id);
+      const yoonIds = KANA_DATA.filter(k => k.cat === 'yoon').map(k => k.id);
+
+      const avgMastery = ids => Math.round((ids.reduce((acc, id) => acc + getKanaMastery(id), 0) / ids.length) * 100);
+      const hiraPct = avgMastery(basicIds);
+      const kataPct = Math.min(100, Math.round(hiraPct * 0.92 + (state.session.correct > 0 ? 6 : 0)));
+      const dakPct = avgMastery(dakIds);
+      const yoonPct = avgMastery(yoonIds);
+
+      const allCards = state.decks.flatMap(d => d.cards);
+      const masteredCards = allCards.filter(c => c.reps >= 2).length;
+      const ankiPct = allCards.length ? Math.round((masteredCards / allCards.length) * 100) : 0;
+      const readinessPct = Math.round((hiraPct + kataPct + dakPct + yoonPct + ankiPct) / 5);
+
+      const meters = [
+        { label: 'Hiragana', pct: hiraPct, color: '#ec4899' },
+        { label: 'Katakana', pct: kataPct, color: '#8b5cf6' },
+        { label: 'Dakuten', pct: dakPct, color: '#0ea5e9' },
+        { label: 'Yōon', pct: yoonPct, color: '#f59e0b' },
+        { label: 'Anki Vocab', pct: ankiPct, color: '#10b981' },
+        { label: 'Readiness', pct: readinessPct, color: '#6366f1' }
+      ];
+
+      const container = document.getElementById('progress-meters');
+      container.innerHTML = meters.map(m => `
+        <div class="surface-2 p-2.5">
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span>${m.label}</span>
+            <span>${m.pct}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background: rgba(148,163,184,0.25);">
+            <div class="h-full rounded-full transition-all duration-300" style="width:${m.pct}%; background:${m.color};"></div>
+          </div>
+        </div>
+      `).join('');
+
+      // Debrief
+      let slowest = null;
+      KANA_DATA.forEach(k => {
+        const lat = getAvgLatency(k.id);
+        if (lat !== null && (!slowest || lat > slowest.lat)) slowest = { k, lat };
+      });
+      document.getElementById('debrief-slowest').textContent = slowest ? `${slowest.k.h} (${slowest.lat}ms)` : '—';
+
+      const missEntries = Object.entries(state.session.misses).sort((a, b) => b[1] - a[1]);
+      if (missEntries.length) {
+        const mk = KANA_DATA.find(k => k.id === missEntries[0][0]);
+        document.getElementById('debrief-miss').textContent = mk ? `${mk.h}/${mk.k} (${missEntries[0][1]}x)` : '—';
+      } else {
+        document.getElementById('debrief-miss').textContent = 'None';
+      }
+
+      const acc = state.session.attempts ? Math.round((state.session.correct / state.session.attempts) * 100) : 100;
+      document.getElementById('debrief-acc').textContent = `${acc}%`;
+    }
+
+    /* =====================================================================
+       MODULE 5: MATRIX & HEATMAP RENDERER
+       ===================================================================== */
+    function renderMatrix() {
+      const script = document.getElementById('matrix-script').value;
+      const catFilter = document.getElementById('matrix-category').value;
+
+      const gates = [
+        { cat: 'dakuten', label: 'Dakuten (が-ぽ)' },
+        { cat: 'yoon', label: 'Yōon (きゃ-ぴょ)' },
+        { cat: 'sokuon', label: 'Small っ' }
+      ];
+      document.getElementById('gate-banners').innerHTML = gates.map(g => {
+        const unlocked = isCategoryUnlocked(g.cat);
+        const prev = getCategoryAccuracy(g.cat === 'dakuten' ? 'basic' : 'dakuten');
+        return `
+          <div class="surface-2 p-2.5 flex items-center justify-between">
+            <span class="font-semibold">${g.label}</span>
+            <span class="px-2 py-0.5 rounded-full font-bold" style="background:${unlocked ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.18)'}; color:${unlocked ? '#10b981' : '#f59e0b'};">
+              ${unlocked ? 'UNLOCKED' : `Locked (${prev.acc}% / 90%)`}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const list = KANA_DATA.filter(k => catFilter === 'all' || k.cat === catFilter);
+      const grid = document.getElementById('kana-matrix-grid');
+      grid.innerHTML = list.map(k => {
+        const unlocked = isCategoryUnlocked(k.cat);
+        const lat = getAvgLatency(k.id);
+        let bg = 'var(--bg-elevated)';
+        if (lat !== null) {
+          if (lat < 650) bg = 'rgba(16, 185, 129, 0.22)';
+          else if (lat < 1150) bg = 'rgba(245, 158, 11, 0.25)';
+          else bg = 'rgba(239, 68, 68, 0.25)';
+        }
+        const glyph = script === 'hiragana' ? k.h : k.k;
+        return `
+          <button class="kana-cell ${unlocked ? '' : 'locked'}" style="background:${bg};" data-kana-id="${k.id}" title="${k.r} (${lat ? lat + 'ms' : 'no latency'})">
+            <span class="font-kana text-2xl font-bold leading-none">${glyph}</span>
+            <span class="text-[10px] mt-1 font-mono" style="color:var(--text-muted);">${unlocked ? k.r : '🔒'}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.kana-cell').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = KANA_DATA.find(x => x.id === btn.dataset.kanaId);
+          if (!k || !isCategoryUnlocked(k.cat)) {
+            showToast('Complete prior gate at 90% accuracy or enable Sandbox.');
+            return;
+          }
+          speakJapanese(script === 'hiragana' ? k.h : k.k);
+          currentDrillKana = k;
+          switchMode('drill');
+          renderDrillCard();
+        });
+      });
+    }
+
+    /* =====================================================================
+       MODULE 6: DRILL & CONTEXT READER
+       ===================================================================== */
+    let currentDrillKana = KANA_DATA[0];
+    let drillStartTime = performance.now();
+    let drillStreak = 0;
+    let snippetIdx = 0;
+    let showSnippetRomaji = true;
+
+    function getUnlockedPool() {
+      const pool = KANA_DATA.filter(k => isCategoryUnlocked(k.cat));
+      return pool.length ? pool : KANA_DATA.slice(0, 5);
+    }
+
+    function pickNextDrillKana() {
+      const pool = getUnlockedPool();
+      currentDrillKana = pool[Math.floor(Math.random() * pool.length)];
+      drillStartTime = performance.now();
+      renderDrillCard();
+    }
+
+    function renderDrillCard() {
+      const script = document.getElementById('drill-script').value;
+      const useKata = script === 'katakana' || (script === 'mixed' && Math.random() > 0.5);
+      document.getElementById('drill-kana').textContent = useKata ? currentDrillKana.k : currentDrillKana.h;
+      document.getElementById('drill-gate-badge').textContent = currentDrillKana.cat.toUpperCase();
+      document.getElementById('drill-streak').textContent = drillStreak;
+      document.getElementById('drill-hint-text').textContent = '';
+    }
+
+    function renderContextSnippet() {
+      const s = CONTEXT_SNIPPETS[snippetIdx % CONTEXT_SNIPPETS.length];
+      document.getElementById('context-word').textContent = s.word;
+      document.getElementById('context-meaning').textContent = s.meaning;
+      document.getElementById('context-romaji').textContent = showSnippetRomaji ? s.romaji : '•••';
+      document.getElementById('context-mora-chips').innerHTML = s.mora.map(m =>
+        `<span class="px-2 py-1 rounded-lg font-kana text-sm font-bold surface-2">${m}</span>`
+      ).join('');
+    }
+
+    /* =====================================================================
+       MODULE 7: RHYTHM LANE TRAINER, BOSS RUSH & POMODORO
+       ===================================================================== */
+    let rhythmTimer = null;
+    let rhythmFrame = null;
+    let rhythmItems = [];
+    let rhythmScore = 0;
+    let rhythmCombo = 0;
+    let rhythmHits = 0;
+    let rhythmTotal = 0;
+    let rhythmBossEnd = 0;
+    let rhythmRunning = false;
+    let rhythmStartBpm = 85;
+
+    function getEffectiveRomaji(kana) {
+      return state.keybinds[kana.id] || kana.r;
+    }
+
+    function startRhythm(isBossRush = false) {
+      stopRhythm();
+      rhythmRunning = true;
+      rhythmItems = [];
+      rhythmScore = 0;
+      rhythmCombo = 0;
+      rhythmHits = 0;
+      rhythmTotal = 0;
+      rhythmStartBpm = Number(document.getElementById('rhythm-bpm').value) || 85;
+      rhythmBossEnd = isBossRush ? Date.now() + 60000 : 0;
+
+      const missedIds = Object.keys(state.session.misses);
+      const slowestPool = [...KANA_DATA]
+        .filter(k => isCategoryUnlocked(k.cat))
+        .sort((a, b) => (getAvgLatency(b.id) || 0) - (getAvgLatency(a.id) || 0))
+        .slice(0, 8);
+
+      const pool = isBossRush
+        ? (missedIds.length ? KANA_DATA.filter(k => missedIds.includes(k.id)) : slowestPool)
+        : getUnlockedPool();
+
+      const spawnInterval = Math.max(550, Math.round(60000 / rhythmStartBpm));
+      rhythmTimer = setInterval(() => {
+        if (!rhythmRunning) return;
+        if (isBossRush && Date.now() > rhythmBossEnd) {
+          stopRhythm();
+          showToast('Boss Rush complete! Check debrief for misses.');
+          return;
+        }
+        const kana = pool[Math.floor(Math.random() * pool.length)];
+        const lane = Math.floor(Math.random() * 4);
+        const el = document.createElement('div');
+        el.className = 'falling-kana font-kana';
+        const showHint = document.getElementById('rhythm-layout').value === 'direct-hint';
+        el.innerHTML = `${kana.k}${showHint ? `<span class="block text-[10px] font-mono text-pink-300 text-center">${getEffectiveRomaji(kana)}</span>` : ''}`;
+        el.style.top = '0px';
+        const laneEl = document.querySelector(`.rhythm-lane[data-lane="${lane}"]`);
+        laneEl.appendChild(el);
+        rhythmItems.push({ id: Math.random(), kana, lane, y: 0, spawnedAt: performance.now(), el });
+      }, spawnInterval);
+
+      let lastTime = performance.now();
+      const loop = now => {
+        if (!rhythmRunning) return;
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        const ramp = document.getElementById('rhythm-ramp').checked;
+        const elapsedSec = (now - rhythmItems[0]?.spawnedAt || 0) / 1000;
+        const bpm = Math.min(160, rhythmStartBpm + (ramp ? elapsedSec * 0.45 : 0));
+        document.getElementById('rhythm-bpm-val').textContent = Math.round(bpm);
+        const speed = bpm * 1.35;
+
+        const stageHeight = 400;
+        const judgeY = stageHeight - 62;
+        const win = document.getElementById('rhythm-window').value === 'strict' ? 42 : 76;
+
+        for (let i = rhythmItems.length - 1; i >= 0; i--) {
+          const item = rhythmItems[i];
+          item.y += speed * dt;
+          item.el.style.top = `${item.y}px`;
+          if (item.y > judgeY + win) {
+            item.el.remove();
+            rhythmItems.splice(i, 1);
+            rhythmCombo = 0;
+            rhythmTotal += 1;
+            recordAttempt(item.kana.id, false, null);
+            playChime('miss');
+            setJudgment('MISS', '#ef4444');
+          }
+        }
+        updateRhythmHud();
+        rhythmFrame = requestAnimationFrame(loop);
+      };
+      rhythmFrame = requestAnimationFrame(loop);
+    }
+
+    function stopRhythm() {
+      rhythmRunning = false;
+      clearInterval(rhythmTimer);
+      cancelAnimationFrame(rhythmFrame);
+      rhythmItems.forEach(item => item.el.remove());
+      rhythmItems = [];
+    }
+
+    function submitRhythmRomaji(raw) {
+      const val = raw.trim().toLowerCase();
+      if (!val || !rhythmRunning) return;
+      const idx = rhythmItems.findIndex(item => getEffectiveRomaji(item.kana) === val);
+      if (idx === -1) {
+        rhythmCombo = 0;
+        playChime('miss');
+        setJudgment('NO MATCH', '#f59e0b');
+        updateRhythmHud();
+        return;
+      }
+      const item = rhythmItems[idx];
+      const latency = Math.round(performance.now() - item.spawnedAt);
+      const judgeY = 400 - 62;
+      const dist = Math.abs(item.y - judgeY);
+      const isPerfect = dist < 24;
+      const mult = 1 + Math.floor(rhythmCombo / 5) * 0.5;
+      rhythmScore += Math.round((isPerfect ? 150 : 100) * mult);
+      rhythmCombo += 1;
+      rhythmHits += 1;
+      rhythmTotal += 1;
+
+      item.el.remove();
+      rhythmItems.splice(idx, 1);
+      recordAttempt(item.kana.id, true, latency);
+      playChime(isPerfect ? 'perfect' : 'hit');
+      setJudgment(isPerfect ? `PERFECT (${latency}ms)` : `GOOD (${latency}ms)`, '#10b981');
+      updateRhythmHud();
+    }
+
+    function setJudgment(text, color) {
+      const el = document.getElementById('rhythm-judgment');
+      el.textContent = text;
+      el.style.color = color;
+    }
+
+    function updateRhythmHud() {
+      document.getElementById('rhythm-score').textContent = rhythmScore;
+      document.getElementById('rhythm-combo').textContent = rhythmCombo;
+      const acc = rhythmTotal ? Math.round((rhythmHits / rhythmTotal) * 100) : 100;
+      document.getElementById('rhythm-acc').textContent = `${acc}%`;
+    }
+
+    function renderTouchPads() {
+      const pool = getUnlockedPool().slice(0, 4);
+      const pads = document.getElementById('rhythm-touch-pads');
+      pads.innerHTML = pool.map(k =>
+        `<button class="btn text-xs py-2 font-mono" data-pad="${getEffectiveRomaji(k)}">${k.k}<br>${getEffectiveRomaji(k)}</button>`
+      ).join('');
+      pads.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => submitRhythmRomaji(b.dataset.pad));
+      });
+    }
+
+    function renderKeybindOverrides() {
+      const keys = ['a', 'ka', 'shi', 'tsu'];
+      const wrap = document.getElementById('keybind-overrides');
+      wrap.innerHTML = keys.map(id => {
+        const k = KANA_DATA.find(x => x.id === id);
+        return `
+          <label class="flex items-center justify-between gap-1 surface-2 px-2 py-1">
+            <span class="font-kana font-bold">${k.h}</span>
+            <input type="text" data-bind="${id}" value="${getEffectiveRomaji(k)}" class="w-14 text-center rounded border text-xs" style="background:var(--bg-elevated); border-color:var(--border);" />
+          </label>
+        `;
+      }).join('');
+      wrap.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.keybinds[inp.dataset.bind] = inp.value.trim().toLowerCase() || inp.dataset.bind;
+          saveState();
+          renderTouchPads();
+        });
+      });
+    }
+
+    // Pomodoro Timer
+    let pomoSeconds = 25 * 60;
+    let pomoInterval = null;
+    function updatePomoDisplay() {
+      const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
+      const s = String(pomoSeconds % 60).padStart(2, '0');
+      document.getElementById('pomodoro-display').textContent = `${m}:${s}`;
+    }
+
+    /* =====================================================================
+       MODULE 8: ZEN TYPING MODE
+       ===================================================================== */
+    let zenIdx = 0;
+    let zenStart = performance.now();
+    let zenCount = 0;
+    let zenHints = true;
+
+    function renderZen() {
+      const w = ZEN_WORDS[zenIdx % ZEN_WORDS.length];
+      document.getElementById('zen-prompt').textContent = w.kana;
+      document.getElementById('zen-romaji').textContent = zenHints ? w.romaji : '•••';
+      zenStart = performance.now();
+    }
+
+    /* =====================================================================
+       MODULE 9: ANKI SRS & CLIENT-SIDE .APKG / CSV / JSON IMPORT
+       ===================================================================== */
+    let activeAnkiCard = null;
+    let ankiAnswerShown = false;
+
+    function getActiveDeck() {
+      return state.decks.find(d => d.id === state.activeDeckId) || state.decks[0];
+    }
+
+    function renderAnki() {
+      const list = document.getElementById('anki-deck-list');
+      list.innerHTML = state.decks.map(d => `
+        <button class="btn w-full justify-between text-xs ${d.id === state.activeDeckId ? 'btn-active' : ''}" data-deck="${d.id}">
+          <span>${d.name}</span>
+          <span>${d.cards.length}</span>
+        </button>
+      `).join('');
+      list.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          state.activeDeckId = b.dataset.deck;
+          saveState();
+          renderAnki();
+        });
+      });
+
+      const deck = getActiveDeck();
+      document.getElementById('anki-active-deck-name').textContent = deck.name;
+      const now = Date.now();
+      const due = deck.cards.filter(c => (c.due || 0) <= now);
+      document.getElementById('anki-due-count').textContent = `${due.length} due`;
+      activeAnkiCard = due[0] || deck.cards[0] || null;
+      ankiAnswerShown = false;
+
+      document.getElementById('anki-back').classList.add('hidden');
+      document.getElementById('anki-note').classList.add('hidden');
+      document.getElementById('anki-rating-row').classList.add('hidden');
+      document.getElementById('anki-show-btn').classList.remove('hidden');
+
+      if (!activeAnkiCard) {
+        document.getElementById('anki-front').textContent = 'Empty Deck';
+        document.getElementById('anki-reading').textContent = '';
+        document.getElementById('anki-kana-chips').innerHTML = '';
+        return;
+      }
+
+      document.getElementById('anki-front').textContent = activeAnkiCard.front;
+      document.getElementById('anki-reading').textContent = activeAnkiCard.reading || '';
+      document.getElementById('anki-back').textContent = activeAnkiCard.back;
+      document.getElementById('anki-note').textContent = activeAnkiCard.note || '';
+
+      // Highlight kana mastery in card
+      const chars = [...activeAnkiCard.front];
+      document.getElementById('anki-kana-chips').innerHTML = chars.map(ch => {
+        const match = KANA_DATA.find(k => k.h === ch || k.k === ch);
+        const mastery = match ? getKanaMastery(match.id) : 0.5;
+        const color = mastery > 0.75 ? '#10b981' : mastery > 0.35 ? '#f59e0b' : '#ec4899';
+        return `<span class="px-2 py-0.5 rounded font-kana text-sm font-bold" style="border:1px solid ${color}; color:${color};">${ch}</span>`;
+      }).join('');
+    }
+
+    function rateAnkiCard(quality) {
+      if (!activeAnkiCard) return;
+      const dayMs = 86400000;
+      if (quality === 1) {
+        activeAnkiCard.reps = 0;
+        activeAnkiCard.interval = 0;
+        activeAnkiCard.due = Date.now() + 60000;
+      } else {
+        activeAnkiCard.reps += 1;
+        const mult = quality === 2 ? 0.8 : quality === 3 ? 1.5 : 2.5;
+        activeAnkiCard.interval = Math.max(1, Math.round((activeAnkiCard.interval || 1) * mult));
+        activeAnkiCard.due = Date.now() + activeAnkiCard.interval * dayMs;
+      }
+      saveState();
+      renderMetersAndDebrief();
+      renderAnki();
+    }
+
+    async function handleDeckFileImport(file) {
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      if (name.endsWith('.apkg')) {
+        // Best-effort ZIP signature inspection without external SQLite WASM
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B;
+        if (isZip) {
+          showToast('Detected .apkg ZIP archive, but SQLite binary cannot be decoded natively in-browser. Export CSV/JSON from Anki for full cards.');
+          return;
+        }
+      }
+      const text = await file.text();
+      let cards = [];
+      try {
+        if (name.endsWith('.json')) {
+          const parsed = JSON.parse(text);
+          const arr = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+          cards = arr.map((c, i) => ({
+            id: `imp-${Date.now()}-${i}`,
+            front: c.front || c.q || '',
+            reading: c.reading || '',
+            back: c.back || c.a || '',
+            note: c.note || '',
+            reps: 0, interval: 0, ease: 2.5, due: 0
+          })).filter(c => c.front && c.back);
+        } else {
+          const sep = text.includes('\t') ? '\t' : ',';
+          cards = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map((line, i) => {
+            const [front, back, reading, note] = line.split(sep).map(s => (s || '').replace(/^"|"$/g, '').trim());
+            return { id: `csv-${Date.now()}-${i}`, front, back, reading: reading || '', note: note || '', reps: 0, interval: 0, ease: 2.5, due: 0 };
+          }).filter(c => c.front && c.back);
+        }
+      } catch {
+        showToast('Could not parse deck file.');
+        return;
+      }
+      if (!cards.length) {
+        showToast('No valid front/back cards found.');
+        return;
+      }
+      const newDeck = { id: `deck-${Date.now()}`, name: file.name.replace(/\.[^.]+$/, ''), cards };
+      state.decks.push(newDeck);
+      state.activeDeckId = newDeck.id;
+      saveState();
+      renderAnki();
+      showToast(`Imported ${cards.length} cards into "${newDeck.name}".`);
+    }
+
+    /* =====================================================================
+       MODULE 10: CUSTOMIZATION DRAWER & IMAGE SLOTS
+       ===================================================================== */
+    const IMAGE_SLOTS = [
+      { key: 'bg', label: 'App Background' },
+      { key: 'stage', label: 'Rhythm Stage Backdrop' },
+      { key: 'card', label: 'Card Surface Texture' },
+      { key: 'mascot', label: 'Corner Mascot / Avatar' }
+    ];
+
+    function renderImageSlotControls() {
+      const wrap = document.getElementById('image-slots-controls');
+      wrap.innerHTML = IMAGE_SLOTS.map(slot => {
+        const cfg = state.imageSettings[slot.key];
+        return `
+          <div class="border rounded-lg p-2.5 space-y-2" style="border-color:var(--border);">
+            <div class="font-semibold">${slot.label}</div>
+            <input type="file" accept="image/*" data-slot-file="${slot.key}" class="w-full text-[11px]" />
+            <div class="grid grid-cols-2 gap-2">
+              <label>Opacity <input type="range" min="0" max="1" step="0.05" value="${cfg.opacity}" data-slot-prop="${slot.key}:opacity" class="w-full" /></label>
+              <label>Blur (px) <input type="range" min="0" max="16" step="1" value="${cfg.blur}" data-slot-prop="${slot.key}:blur" class="w-full" /></label>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <select data-slot-prop="${slot.key}:fit" class="btn text-[11px] py-1">
+                <option value="cover" ${cfg.fit === 'cover' ? 'selected' : ''}>cover</option>
+                <option value="contain" ${cfg.fit === 'contain' ? 'selected' : ''}>contain</option>
+              </select>
+              <input type="color" value="#fdf2f8" data-slot-tint="${slot.key}" title="Tint color" />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('input[type="file"]').forEach(inp => {
+        inp.addEventListener('change', async () => {
+          const file = inp.files[0];
+          if (!file) return;
+          if (file.size > 2 * 1024 * 1024) {
+            showToast('Warning: Image > 2MB may impact IndexedDB performance.');
+          }
+          const reader = new FileReader();
+          reader.onload = async () => {
+            await idbSet('images', inp.dataset.slotFile, reader.result);
+            await applyImagesFromDB();
+            showToast(`Updated ${inp.dataset.slotFile} image.`);
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      wrap.querySelectorAll('[data-slot-prop]').forEach(el => {
+        el.addEventListener('input', () => {
+          const [key, prop] = el.dataset.slotProp.split(':');
+          state.imageSettings[key][prop] = prop === 'fit' ? el.value : Number(el.value);
+          saveState();
+          applyImageCSSVars();
+        });
+      });
+
+      wrap.querySelectorAll('[data-slot-tint]').forEach(el => {
+        el.addEventListener('input', () => {
+          const key = el.dataset.slotTint;
+          state.imageSettings[key].tint = el.value + '88';
+          saveState();
+          applyImageCSSVars();
+        });
+      });
+    }
+
+    function applyImageCSSVars() {
+      const r = document.documentElement.style;
+      const s = state.imageSettings;
+      r.setProperty('--img-bg-opacity', s.bg.opacity);
+      r.setProperty('--img-bg-blur', `${s.bg.blur}px`);
+      r.setProperty('--img-bg-fit', s.bg.fit);
+      r.setProperty('--img-bg-tint', s.bg.tint);
+
+      r.setProperty('--img-stage-opacity', s.stage.opacity);
+      r.setProperty('--img-stage-blur', `${s.stage.blur}px`);
+      r.setProperty('--img-stage-fit', s.stage.fit);
+      r.setProperty('--img-stage-tint', s.stage.tint);
+
+      r.setProperty('--img-card-opacity', s.card.opacity);
+      r.setProperty('--img-card-blur', `${s.card.blur}px`);
+      r.setProperty('--img-card-fit', s.card.fit);
+      r.setProperty('--img-card-tint', s.card.tint);
+
+      r.setProperty('--img-mascot-opacity', s.mascot.opacity);
+      r.setProperty('--img-mascot-blur', `${s.mascot.blur}px`);
+      r.setProperty('--img-mascot-fit', s.mascot.fit);
+    }
+
+    async function applyImagesFromDB() {
+      applyImageCSSVars();
+      try {
+        const bg = await idbGet('images', 'bg');
+        const bgLayer = document.getElementById('app-bg-layer');
+        bgLayer.style.backgroundImage = bg ? `url(${bg})` : 'none';
+
+        const stage = await idbGet('images', 'stage');
+        document.querySelectorAll('.rhythm-stage-bg').forEach(el => {
+          el.style.backgroundImage = stage ? `url(${stage})` : 'none';
+        });
+
+        const card = await idbGet('images', 'card');
+        document.documentElement.style.setProperty('--card-texture-url', card ? `url(${card})` : 'none');
+
+        const mascot = await idbGet('images', 'mascot');
+        const mascotSlot = document.getElementById('mascot-slot');
+        const mascotImg = document.getElementById('mascot-img');
+        if (mascot) {
+          mascotImg.src = mascot;
+          mascotSlot.style.display = 'block';
+        } else {
+          mascotSlot.style.display = 'none';
+        }
+      } catch {}
+    }
+
+    /* =====================================================================
+       MODULE 11: NAVIGATION, TOASTS & INITIALIZATION
+       ===================================================================== */
+    function showToast(msg) {
+      const wrap = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function switchMode(mode) {
+      if (mode !== 'rhythm') stopRhythm();
+      document.querySelectorAll('.mode-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById(`view-${mode}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('btn-active', b.dataset.mode === mode);
+      });
+      if (mode === 'dashboard') renderMatrix();
+      if (mode === 'drill') { renderDrillCard(); renderContextSnippet(); }
+      if (mode === 'rhythm') { renderTouchPads(); renderKeybindOverrides(); }
+      if (mode === 'zen') renderZen();
+      if (mode === 'anki') renderAnki();
+    }
+
+    function applyThemeAndFont() {
+      document.body.setAttribute('data-theme', state.theme);
+      document.body.setAttribute('data-kana-font', state.kanaFont);
+      document.getElementById('theme-select').value = state.theme;
+      document.getElementById('font-select').value = state.kanaFont;
+      const sbBtn = document.getElementById('sandbox-toggle-btn');
+      sbBtn.textContent = state.sandbox ? '🔓 Sandbox: ON' : '🔒 Gates: Locked';
+      sbBtn.classList.toggle('btn-active', state.sandbox);
+      const muteBtn = document.getElementById('mute-toggle-btn');
+      muteBtn.textContent = state.muted ? '🔇 Muted' : '🔊 Audio';
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchMode(b.dataset.mode)));
+
+      document.getElementById('theme-select').addEventListener('change', e => {
+        state.theme = e.target.value;
+        applyThemeAndFont();
+        saveState();
+      });
+      document.getElementById('font-select').addEventListener('change', e => {
+        state.kanaFont = e.target.value;
+        applyThemeAndFont();
+        saveState();
+      });
+      document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+        state.muted = !state.muted;
+        applyThemeAndFont();
+        saveState();
+      });
+      document.getElementById('sandbox-toggle-btn').addEventListener('click', () => {
+        state.sandbox = !state.sandbox;
+        applyThemeAndFont();
+        saveState();
+        renderMatrix();
+        renderTouchPads();
+      });
+
+      // Drawer
+      const drawer = document.getElementById('customize-drawer');
+      document.getElementById('customize-btn').addEventListener('click', () => drawer.classList.remove('translate-x-full'));
+      document.getElementById('close-customize-btn').addEventListener('click', () => drawer.classList.add('translate-x-full'));
+
+      // Matrix filters
+      document.getElementById('matrix-script').addEventListener('change', renderMatrix);
+      document.getElementById('matrix-category').addEventListener('change', renderMatrix);
+
+      // Drill
+      document.getElementById('drill-script').addEventListener('change', renderDrillCard);
+      document.getElementById('drill-speak-btn').addEventListener('click', () => speakJapanese(document.getElementById('drill-kana').textContent));
+      document.getElementById('drill-hint-btn').addEventListener('click', () => {
+        document.getElementById('drill-hint-text').textContent = `Romaji: ${currentDrillKana.r}`;
+      });
+      document.getElementById('drill-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const inp = document.getElementById('drill-input');
+        const guess = inp.value.trim().toLowerCase();
+        if (!guess) return;
+        const latency = Math.round(performance.now() - drillStartTime);
+        const ok = guess === currentDrillKana.r || guess === getEffectiveRomaji(currentDrillKana);
+        recordAttempt(currentDrillKana.id, ok, latency);
+        if (ok) {
+          drillStreak += 1;
+          playChime('hit');
+          document.getElementById('drill-latency').textContent = `${latency}ms`;
+          inp.value = '';
+          pickNextDrillKana();
+        } else {
+          drillStreak = 0;
+          playChime('miss');
+          document.getElementById('drill-hint-text').textContent = `Expected: ${currentDrillKana.r}`;
+          document.getElementById('drill-streak').textContent = 0;
+        }
+      });
+
+      // Context reader
+      document.getElementById('context-toggle-romaji').addEventListener('click', e => {
+        showSnippetRomaji = !showSnippetRomaji;
+        e.target.textContent = `Romaji: ${showSnippetRomaji ? 'ON' : 'OFF'}`;
+        renderContextSnippet();
+      });
+      document.getElementById('context-speak-btn').addEventListener('click', () => speakJapanese(CONTEXT_SNIPPETS[snippetIdx % CONTEXT_SNIPPETS.length].word));
+      document.getElementById('context-next-btn').addEventListener('click', () => { snippetIdx += 1; renderContextSnippet(); });
+
+      // Rhythm
+      document.getElementById('rhythm-start-btn').addEventListener('click', () => startRhythm(false));
+      document.getElementById('rhythm-boss-btn').addEventListener('click', () => startRhythm(true));
+      document.getElementById('rhythm-stop-btn').addEventListener('click', stopRhythm);
+      document.getElementById('rhythm-bpm').addEventListener('input', e => {
+        document.getElementById('rhythm-bpm-val').textContent = e.target.value;
+      });
+      document.getElementById('rhythm-input').addEventListener('keydown', e => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          submitRhythmRomaji(e.target.value);
+          e.target.value = '';
+        }
+      });
+
+      // Pomodoro
+      document.getElementById('pomodoro-toggle-btn').addEventListener('click', e => {
+        if (pomoInterval) {
+          clearInterval(pomoInterval);
+          pomoInterval = null;
+          e.target.textContent = 'Start';
+        } else {
+          e.target.textContent = 'Pause';
+          pomoInterval = setInterval(() => {
+            pomoSeconds -= 1;
+            updatePomoDisplay();
+            if (pomoSeconds <= 0) {
+              clearInterval(pomoInterval);
+              pomoInterval = null;
+              e.target.textContent = 'Start';
+              const sum = document.getElementById('pomodoro-summary');
+              sum.textContent = `Focus block complete! Session attempts: ${state.session.attempts}, accuracy: ${document.getElementById('debrief-acc').textContent}.`;
+              sum.classList.remove('hidden');
+            }
+          }, 1000);
+        }
+      });
+      document.getElementById('pomodoro-reset-btn').addEventListener('click', () => {
+        clearInterval(pomoInterval);
+        pomoInterval = null;
+        pomoSeconds = 25 * 60;
+        updatePomoDisplay();
+        document.getElementById('pomodoro-toggle-btn').textContent = 'Start';
+      });
+
+      // Zen
+      document.getElementById('zen-hint-toggle').addEventListener('click', e => {
+        zenHints = !zenHints;
+        e.target.textContent = `Mora Hints: ${zenHints ? 'ON' : 'OFF'}`;
+        renderZen();
+      });
+      document.getElementById('zen-input').addEventListener('input', e => {
+        const w = ZEN_WORDS[zenIdx % ZEN_WORDS.length];
+        const guess = e.target.value.trim().toLowerCase();
+        if (guess === w.romaji) {
+          const lat = Math.round(performance.now() - zenStart);
+          document.getElementById('zen-latency').textContent = `${lat}ms`;
+          zenCount += 1;
+          document.getElementById('zen-count').textContent = zenCount;
+          playChime('hit');
+          e.target.value = '';
+          zenIdx += 1;
+          renderZen();
+        }
+      });
+
+      // Anki
+      document.getElementById('anki-file-input').addEventListener('change', e => handleDeckFileImport(e.target.files[0]));
+      document.getElementById('anki-show-btn').addEventListener('click', () => {
+        document.getElementById('anki-back').classList.remove('hidden');
+        document.getElementById('anki-note').classList.remove('hidden');
+        document.getElementById('anki-rating-row').classList.remove('hidden');
+        document.getElementById('anki-show-btn').classList.add('hidden');
+      });
+      document.querySelectorAll('.anki-rate').forEach(btn => {
+        btn.addEventListener('click', () => rateAnkiCard(Number(btn.dataset.q)));
+      });
+
+      // Audio mixer
+      document.getElementById('speech-enabled').addEventListener('change', e => { state.speechEnabled = e.target.checked; saveState(); });
+      document.getElementById('speech-vol').addEventListener('input', e => { state.speechVol = Number(e.target.value); saveState(); });
+      document.getElementById('sfx-vol').addEventListener('input', e => { state.sfxVol = Number(e.target.value); saveState(); });
+
+      // Reset images
+      document.getElementById('reset-images-btn').addEventListener('click', async () => {
+        state.imageSettings = defaultState().imageSettings;
+        if (idb) {
+          for (const s of IMAGE_SLOTS) await idbSet('images', s.key, null).catch(() => {});
+        }
+        saveState();
+        await applyImagesFromDB();
+        renderImageSlotControls();
+        showToast('Reset all custom images.');
+      });
+
+      // Backup & Reset
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kanaflow-backup.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+      document.getElementById('import-json-input').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          state = { ...defaultState(), ...JSON.parse(await file.text()) };
+          saveState();
+          applyThemeAndFont();
+          renderMetersAndDebrief();
+          renderMatrix();
+          renderAnki();
+          showToast('Backup restored.');
+        } catch {
+          showToast('Invalid JSON backup.');
+        }
+      });
+      document.getElementById('reset-progress-btn').addEventListener('click', () => {
+        state = defaultState();
+        saveState();
+        applyThemeAndFont();
+        renderMetersAndDebrief();
+        renderMatrix();
+        renderAnki();
+        showToast('Progress reset.');
+      });
+
+      // Debrief recommended drill button
+      document.getElementById('debrief-next-btn').addEventListener('click', () => {
+        switchMode('drill');
+        pickNextDrillKana();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadState();
+      applyThemeAndFont();
+      await applyImagesFromDB();
+      renderImageSlotControls();
+      renderMetersAndDebrief();
+      renderMatrix();
+      renderDrillCard();
+      renderContextSnippet();
+      renderTouchPads();
+      renderKeybindOverrides();
+      updatePomoDisplay();
+      bindEvents();
+    });
+  </script>
+</body>
+</html>
