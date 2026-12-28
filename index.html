@@ -305,6 +305,24 @@
     .kana-cell:hover { transform: scale(1.04); border-color: var(--accent); }
     .kana-cell.locked { opacity: 0.45; cursor: not-allowed; }
 
+
+    .match-tile {
+      width: 100%;
+      padding: 0.65rem 0.5rem;
+      border-radius: 0.65rem;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .match-tile:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--accent); }
+    .match-tile.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .match-tile.matched { opacity: 0.45; border-color: var(--success); background: rgba(16, 185, 129, 0.16); cursor: default; }
+    .match-tile.wrong { border-color: var(--danger); background: rgba(239, 68, 68, 0.18); }
+    .kana-cell.builder-selected { outline: 2px solid var(--accent); background: var(--accent-soft) !important; }
+
     /* Toast notification */
     #toast-container {
       position: fixed;
@@ -426,6 +444,24 @@
         <!-- Gate status banners -->
         <div id="gate-banners" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
 
+
+        <!-- Custom Kana Set Builder -->
+        <div class="surface-2 p-3 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="matrix-builder-toggle" class="btn text-xs py-1 px-2.5">🧩 Custom Set Builder</button>
+              <span style="color:var(--text-muted);">Selected: <strong id="builder-count">0</strong> kana</span>
+            </div>
+            <div id="custom-sets-chips" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+          <div id="matrix-builder-panel" class="hidden pt-2 border-t flex flex-wrap items-center gap-2" style="border-color:var(--border);">
+            <input id="builder-set-name" type="text" placeholder="Set name (e.g. Confusion Drills)" class="px-2.5 py-1.5 rounded-lg border text-xs" style="background:var(--bg-elevated); border-color:var(--border); color:var(--text-primary);" />
+            <button id="builder-save-btn" class="btn btn-primary text-xs py-1.5">Save Set</button>
+            <button id="builder-clear-btn" class="btn text-xs py-1.5">Clear</button>
+            <button id="builder-drill-btn" class="btn text-xs py-1.5">Drill Selected →</button>
+          </div>
+        </div>
+
         <!-- Matrix Grid -->
         <div id="kana-matrix-grid" class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2"></div>
       </div>
@@ -433,9 +469,36 @@
 
     <!-- MODE 2: KANA DRILL & CONTEXT READER -->
     <section id="view-drill" class="mode-view hidden space-y-4">
+      <!-- Set Selector & 4-Mode Drill Toolbar -->
+      <div class="surface p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="font-semibold">Set:</label>
+            <select id="kset-select" class="btn text-xs"></select>
+            <select id="kset-script" class="btn text-xs">
+              <option value="hiragana">Hiragana</option>
+              <option value="katakana">Katakana</option>
+              <option value="mixed">Mixed</option>
+            </select>
+            <span id="kset-size-badge" class="px-2 py-1 rounded-full font-semibold" style="background:var(--accent-soft); color:var(--accent);">0 kana</span>
+            <button id="kset-delete-custom-btn" class="btn text-xs py-1 px-2 hidden" style="border-color:var(--danger); color:var(--danger);">Delete Set</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="kdrill-audio-toggle" class="btn text-xs py-1 px-2.5 btn-active">🔊 Audio: ON</button>
+            <button id="kdrill-hint-toggle" class="btn text-xs py-1 px-2.5 btn-active">💡 Romaji Hint: ON</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button class="btn kdrill-mode-btn btn-active text-xs" data-kmode="typing">4. Gõ Romaji</button>
+          <button class="btn kdrill-mode-btn text-xs" data-kmode="matching">1. Nối cặp (Matching)</button>
+          <button class="btn kdrill-mode-btn text-xs" data-kmode="k2r">2. Nhìn Kana – Chọn Romaji</button>
+          <button class="btn kdrill-mode-btn text-xs" data-kmode="r2k">3. Nhìn Romaji – Chọn Kana</button>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- Isolated Kana Drill Card -->
-        <div class="surface surface-texture p-5 lg:col-span-2 flex flex-col items-center justify-between gap-4 min-h-[340px]">
+        <!-- Drill Stage -->
+        <div class="surface surface-texture p-5 lg:col-span-2 flex flex-col items-center justify-between gap-4 min-h-[360px]">
           <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2">
               <select id="drill-script" class="btn text-xs">
@@ -451,22 +514,52 @@
             </div>
           </div>
 
-          <div class="text-center space-y-2">
-            <div id="drill-kana" class="font-kana text-7xl sm:text-8xl font-bold select-none">あ</div>
-            <div class="flex items-center justify-center gap-2">
-              <button id="drill-speak-btn" class="btn text-xs">🔊 Pronounce (ja-JP)</button>
-              <button id="drill-hint-btn" class="btn text-xs">💡 Hint</button>
+          <!-- Submode A: Typing -->
+          <div id="kdrill-panel-typing" class="w-full flex flex-col items-center gap-4">
+            <div class="text-center space-y-2">
+              <div id="drill-kana" class="font-kana text-7xl sm:text-8xl font-bold select-none">あ</div>
+              <div class="flex items-center justify-center gap-2">
+                <button id="drill-speak-btn" class="btn text-xs">🔊 Pronounce (ja-JP)</button>
+                <button id="drill-hint-btn" class="btn text-xs">💡 Hint</button>
+              </div>
+              <div id="drill-hint-text" class="text-sm font-semibold h-5" style="color: var(--accent);"></div>
             </div>
-            <div id="drill-hint-text" class="text-sm font-semibold h-5" style="color: var(--accent);"></div>
+
+            <form id="drill-form" class="w-full max-w-sm flex gap-2">
+              <input id="drill-input" type="text" autocomplete="off" autocapitalize="off"
+                     placeholder="Type romaji (e.g. a, ka, kyo)..."
+                     class="flex-1 px-3.5 py-2.5 rounded-xl border text-center font-semibold focus:outline-none"
+                     style="background: var(--bg-elevated); border-color: var(--border); color: var(--text-primary);" />
+              <button type="submit" class="btn btn-primary">Check</button>
+            </form>
           </div>
 
-          <form id="drill-form" class="w-full max-w-sm flex gap-2">
-            <input id="drill-input" type="text" autocomplete="off" autocapitalize="off"
-                   placeholder="Type romaji (e.g. a, ka, kyo)..."
-                   class="flex-1 px-3.5 py-2.5 rounded-xl border text-center font-semibold focus:outline-none"
-                   style="background: var(--bg-elevated); border-color: var(--border); color: var(--text-primary);" />
-            <button type="submit" class="btn btn-primary">Check</button>
-          </form>
+          <!-- Submode B: Matching Board -->
+          <div id="kdrill-panel-matching" class="hidden w-full space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">Connect Kana tiles to their Romaji pairs</span>
+              <div class="flex items-center gap-2">
+                <span>Matched: <strong id="match-progress">0/0</strong></span>
+                <button id="match-reset-btn" class="btn text-xs py-1 px-2">↻ Shuffle</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div id="match-left-col" class="space-y-2"></div>
+              <div id="match-right-col" class="space-y-2"></div>
+            </div>
+            <div id="match-status" class="text-xs text-center font-semibold h-4" style="color:var(--accent);"></div>
+          </div>
+
+          <!-- Submode C: 4-Option MCQ (Kana<->Romaji) -->
+          <div id="kdrill-panel-mcq" class="hidden w-full flex flex-col items-center gap-4">
+            <div class="text-center space-y-1">
+              <div id="mcq-direction-label" class="text-xs font-semibold uppercase tracking-wide" style="color:var(--text-muted);">Nhìn Kana – Chọn Romaji</div>
+              <div id="mcq-prompt" class="font-kana text-6xl sm:text-7xl font-bold select-none">あ</div>
+              <div id="mcq-hint" class="text-xs font-mono h-4" style="color:var(--accent);"></div>
+            </div>
+            <div id="mcq-options" class="grid grid-cols-2 gap-2.5 w-full max-w-md"></div>
+            <div id="mcq-feedback" class="text-xs font-semibold h-4"></div>
+          </div>
         </div>
 
         <!-- Context-Snippet Kana Reader -->
@@ -568,12 +661,16 @@
     <!-- MODE 4: ZEN TYPING MODE -->
     <section id="view-zen" class="mode-view hidden">
       <div class="surface surface-texture p-8 sm:p-12 flex flex-col items-center justify-center gap-6 min-h-[420px]">
-        <div class="flex items-center gap-3 text-xs">
+        <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
+          <select id="zen-pack-select" class="btn text-xs"></select>
+          <button id="zen-import-btn" class="btn btn-primary text-xs">📥 Word List / Import</button>
+          <button id="zen-delete-pack-btn" class="btn text-xs hidden" style="border-color:var(--danger); color:var(--danger);">🗑</button>
           <button id="zen-hint-toggle" class="btn text-xs">Mora Hints: ON</button>
           <span>Latency: <strong id="zen-latency">—</strong></span>
           <span>Solved: <strong id="zen-count">0</strong></span>
         </div>
         <div id="zen-prompt" class="font-kana text-6xl sm:text-8xl font-bold tracking-wider">さくら</div>
+        <div id="zen-meaning" class="text-sm font-medium" style="color: var(--text-secondary);"></div>
         <div id="zen-romaji" class="text-lg font-mono" style="color: var(--text-muted);">sa-ku-ra</div>
         <input id="zen-input" type="text" autocomplete="off" placeholder="Flow type romaji..."
                class="w-full max-w-md px-4 py-3 rounded-2xl border text-center text-lg font-semibold focus:outline-none"
@@ -586,7 +683,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <!-- Deck Manager & Importer -->
         <div class="surface p-4 space-y-3">
-          <h2 class="font-bold text-base">Decks & Import</h2>
+          <div class="flex items-center justify-between gap-2"><h2 class="font-bold text-base">Decks & Import</h2><button id="anki-add-card-btn" class="btn btn-primary text-xs py-1 px-2.5">+ Add Card</button></div>
           <div id="anki-deck-list" class="space-y-1.5"></div>
           <div class="surface-2 p-3 space-y-2 text-xs">
             <div class="font-semibold">Import .apkg / CSV / TSV / JSON</div>
@@ -601,10 +698,15 @@
         <div class="surface surface-texture p-6 lg:col-span-2 flex flex-col justify-between gap-5 min-h-[360px]">
           <div class="flex items-center justify-between text-xs">
             <span id="anki-active-deck-name" class="font-bold">Deck</span>
-            <span id="anki-due-count" style="color: var(--accent);">0 due</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="anki-filter-all-btn" class="btn text-xs py-0.5 px-2 btn-active">All</button>
+              <button id="anki-filter-confusion-btn" class="btn text-xs py-0.5 px-2" style="border-color:var(--warning); color:var(--warning);">Hay nhầm (<span id="anki-confusion-count">0</span>)</button>
+              <span id="anki-due-count" class="font-bold ml-1" style="color: var(--accent);">Đến hạn ôn: 0</span>
+            </div>
           </div>
 
           <div id="anki-card-area" class="text-center space-y-3 my-auto">
+            <div id="anki-confusion-badge" class="hidden inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold" style="background:rgba(245,158,11,0.2); color:var(--warning);">⚠ Hay nhầm</div>
             <div id="anki-front" class="font-kana text-5xl sm:text-6xl font-bold">ねこ</div>
             <div id="anki-reading" class="text-sm font-mono" style="color: var(--accent);">neko</div>
             <div id="anki-back" class="hidden text-xl font-semibold" style="color: var(--text-secondary);">cat</div>
@@ -617,11 +719,11 @@
 
           <div class="space-y-2">
             <button id="anki-show-btn" class="btn btn-primary w-full py-2.5">Show Answer</button>
-            <div id="anki-rating-row" class="hidden grid grid-cols-4 gap-2">
-              <button class="btn anki-rate" data-q="1">Again (1)</button>
-              <button class="btn anki-rate" data-q="2">Hard (2)</button>
-              <button class="btn btn-primary anki-rate" data-q="3">Good (3)</button>
-              <button class="btn anki-rate" data-q="4">Easy (4)</button>
+            <div id="anki-rating-row" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button class="btn anki-rate" data-q="1" style="border-color:var(--danger); color:var(--danger);">Chưa thuộc (1)</button>
+              <button class="btn anki-rate" data-q="2" style="border-color:var(--warning); color:var(--warning);">Khó / Hay nhầm (2)</button>
+              <button class="btn btn-primary anki-rate" data-q="3">Tạm nhớ (3)</button>
+              <button class="btn anki-rate" data-q="4" style="border-color:var(--success); color:var(--success);">Đã thuộc (4)</button>
             </div>
           </div>
         </div>
@@ -672,6 +774,69 @@
       </div>
     </div>
   </aside>
+
+
+  <!-- MODAL: ADD / EDIT ANKI CARD -->
+  <div id="anki-card-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.55);">
+    <div class="surface w-full max-w-md p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">Add Vocabulary Card</h3>
+        <button id="anki-modal-close" class="btn text-xs">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="block">Deck
+          <select id="anki-new-deck" class="btn w-full mt-1 text-xs justify-start"></select>
+        </label>
+        <label class="block">Front (Kana / Kanji)
+          <input id="anki-new-front" type="text" placeholder="e.g. つき" class="w-full mt-1 px-3 py-2 rounded-lg border" style="background:var(--bg-elevated); border-color:var(--border);" />
+        </label>
+        <label class="block">Reading (Romaji / Kana)
+          <input id="anki-new-reading" type="text" placeholder="e.g. tsuki" class="w-full mt-1 px-3 py-2 rounded-lg border" style="background:var(--bg-elevated); border-color:var(--border);" />
+        </label>
+        <label class="block">Back (Meaning)
+          <input id="anki-new-back" type="text" placeholder="e.g. moon" class="w-full mt-1 px-3 py-2 rounded-lg border" style="background:var(--bg-elevated); border-color:var(--border);" />
+        </label>
+        <label class="block">Note (optional)
+          <input id="anki-new-note" type="text" placeholder="e.g. Confusion note" class="w-full mt-1 px-3 py-2 rounded-lg border" style="background:var(--bg-elevated); border-color:var(--border);" />
+        </label>
+        <label class="flex items-center gap-2 pt-1">
+          <input id="anki-new-confusion" type="checkbox" />
+          <span>Mark as ⚠ Hay nhầm (Confusion tag)</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="anki-modal-cancel" class="btn text-xs">Cancel</button>
+        <button id="anki-modal-save" class="btn btn-primary text-xs">Save Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ZEN WORD LIST / IMPORT -->
+  <div id="zen-import-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.55);">
+    <div class="surface w-full max-w-lg p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">Zen Typing Word Lists & Import</h3>
+        <button id="zen-modal-close" class="btn text-xs">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="block">Pack Name
+          <input id="zen-pack-name" type="text" placeholder="e.g. Katakana Food" class="w-full mt-1 px-3 py-2 rounded-lg border" style="background:var(--bg-elevated); border-color:var(--border);" />
+        </label>
+        <label class="block">Words (one per line: <code>kana,romaji,meaning</code> or <code>kana | romaji</code>)
+          <textarea id="zen-pack-textarea" rows="6" placeholder="ラーメン,raamen,ramen&#10;寿司,sushi,sushi&#10;ねこ,neko,cat" class="w-full mt-1 px-3 py-2 rounded-lg border font-mono" style="background:var(--bg-elevated); border-color:var(--border);"></textarea>
+        </label>
+        <div class="flex items-center justify-between gap-2">
+          <label class="btn text-xs cursor-pointer">
+            Upload .txt / .csv / .json <input id="zen-pack-file" type="file" accept=".txt,.csv,.json" class="hidden" />
+          </label>
+          <div class="flex gap-2">
+            <button id="zen-modal-cancel" class="btn text-xs">Cancel</button>
+            <button id="zen-modal-save" class="btn btn-primary text-xs">Save & Activate Pack</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     /* =====================================================================
@@ -1885,6 +2050,494 @@
       updatePomoDisplay();
       bindEvents();
     });
+
+    /* =====================================================================
+       V2 PATCHES: KANA SETS, 4-MODE DRILL, ZEN PACKS, 4-TIER SRS & CONFUSION
+       ===================================================================== */
+    const BUILTIN_KANA_SETS = [
+      { id: 'set-basic-vowels', name: 'Basic Vowels (あ-お)', ids: ['a','i','u','e','o'] },
+      { id: 'set-k-s-t', name: 'K / S / T Rows', ids: ['ka','ki','ku','ke','ko','sa','shi','su','se','so','ta','chi','tsu','te','to'] },
+      { id: 'set-n-h-m', name: 'N / H / M Rows', ids: ['na','ni','nu','ne','no','ha','hi','fu','he','ho','ma','mi','mu','me','mo'] },
+      { id: 'set-y-r-w', name: 'Y / R / W / N Rows', ids: ['ya','yu','yo','ra','ri','ru','re','ro','wa','wo','n'] },
+      { id: 'set-dakuten', name: 'Dakuten & Handakuten', ids: KANA_DATA.filter(k=>k.cat==='dakuten').map(k=>k.id) },
+      { id: 'set-yoon', name: 'Yōon Combos', ids: KANA_DATA.filter(k=>k.cat==='yoon').map(k=>k.id) },
+      { id: 'set-confusing', name: 'Confusing Pairs (シ/ツ/ソ/ン)', ids: ['shi','tsu','so','n','chi','fu','wa','re','ne'] }
+    ];
+
+    const BUILTIN_ZEN_PACKS = [
+      {
+        id: 'zen-starter',
+        name: 'Starter Mix',
+        words: [
+          { kana: 'さくら', romaji: 'sakura', meaning: 'cherry blossom' },
+          { kana: 'ゆき', romaji: 'yuki', meaning: 'snow' },
+          { kana: 'ほし', romaji: 'hoshi', meaning: 'star' },
+          { kana: 'コーヒー', romaji: 'koohii', meaning: 'coffee' },
+          { kana: 'みらい', romaji: 'mirai', meaning: 'future' },
+          { kana: 'かぜ', romaji: 'kaze', meaning: 'wind' }
+        ]
+      },
+      {
+        id: 'zen-katakana',
+        name: 'Katakana Cafe & Tech',
+        words: [
+          { kana: 'ラーメン', romaji: 'raamen', meaning: 'ramen' },
+          { kana: 'カメラ', romaji: 'kamera', meaning: 'camera' },
+          { kana: 'コンピューター', romaji: 'konpyuutaa', meaning: 'computer' },
+          { kana: 'アニメ', romaji: 'anime', meaning: 'anime' }
+        ]
+      }
+    ];
+
+    state.customKanaSets = state.customKanaSets || [];
+    state.activeKanaSetId = state.activeKanaSetId || BUILTIN_KANA_SETS[0].id;
+    state.kdrillMode = state.kdrillMode || 'typing';
+    state.kdrillAudio = state.kdrillAudio !== undefined ? state.kdrillAudio : true;
+    state.kdrillHint = state.kdrillHint !== undefined ? state.kdrillHint : true;
+    state.zenPacks = state.zenPacks || BUILTIN_ZEN_PACKS;
+    state.activeZenPackId = state.activeZenPackId || BUILTIN_ZEN_PACKS[0].id;
+    state.ankiFilter = state.ankiFilter || 'all';
+
+    let builderMode = false;
+    let builderSelectedIds = new Set();
+    let matchPairs = [];
+    let matchSelectedLeft = null;
+    let matchSelectedRight = null;
+    let matchMatchedCount = 0;
+    let mcqCurrent = null;
+
+    function getAllKanaSets() {
+      return [...BUILTIN_KANA_SETS, ...(state.customKanaSets || [])];
+    }
+
+    function getActiveKanaSetItems() {
+      const all = getAllKanaSets();
+      const found = all.find(s => s.id === state.activeKanaSetId) || all[0];
+      const items = KANA_DATA.filter(k => found.ids.includes(k.id));
+      return items.length ? items : getUnlockedPool();
+    }
+
+    function getKanaGlyph(k, scriptOverride) {
+      const sc = scriptOverride || document.getElementById('kset-script')?.value || 'hiragana';
+      if (sc === 'katakana') return k.k;
+      if (sc === 'mixed') return Math.random() > 0.5 ? k.k : k.h;
+      return k.h;
+    }
+
+    function renderKanaSetControls() {
+      const sel = document.getElementById('kset-select');
+      if (!sel) return;
+      const all = getAllKanaSets();
+      sel.innerHTML = all.map(s => `<option value="${s.id}" ${s.id === state.activeKanaSetId ? 'selected' : ''}>${s.name}</option>`).join('');
+      const items = getActiveKanaSetItems();
+      const badge = document.getElementById('kset-size-badge');
+      if (badge) badge.textContent = `${items.length} kana`;
+      const isCustom = (state.customKanaSets || []).some(s => s.id === state.activeKanaSetId);
+      const delBtn = document.getElementById('kset-delete-custom-btn');
+      if (delBtn) delBtn.classList.toggle('hidden', !isCustom);
+
+      const chips = document.getElementById('custom-sets-chips');
+      if (chips) {
+        chips.innerHTML = (state.customKanaSets || []).map(s =>
+          `<button class="btn text-[11px] py-0.5 px-2 ${s.id === state.activeKanaSetId ? 'btn-active' : ''}" data-jump-set="${s.id}">${s.name}</button>`
+        ).join('');
+        chips.querySelectorAll('[data-jump-set]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.activeKanaSetId = b.dataset.jumpSet;
+            saveState();
+            renderKanaSetControls();
+            switchMode('drill');
+            initKDrillMode();
+          });
+        });
+      }
+    }
+
+    function setKDrillMode(mode) {
+      state.kdrillMode = mode;
+      saveState();
+      document.querySelectorAll('.kdrill-mode-btn').forEach(b => b.classList.toggle('btn-active', b.dataset.kmode === mode));
+      document.getElementById('kdrill-panel-typing').classList.toggle('hidden', mode !== 'typing');
+      document.getElementById('kdrill-panel-matching').classList.toggle('hidden', mode !== 'matching');
+      document.getElementById('kdrill-panel-mcq').classList.toggle('hidden', mode !== 'k2r' && mode !== 'r2k');
+      initKDrillMode();
+    }
+
+    function initKDrillMode() {
+      const mode = state.kdrillMode;
+      if (mode === 'typing') {
+        const pool = getActiveKanaSetItems();
+        currentDrillKana = pool[Math.floor(Math.random() * pool.length)];
+        drillStartTime = performance.now();
+        renderDrillCard();
+        if (state.kdrillHint) {
+          document.getElementById('drill-hint-text').textContent = `Romaji: ${currentDrillKana.r}`;
+        }
+        if (state.kdrillAudio) speakJapanese(document.getElementById('drill-kana').textContent);
+      } else if (mode === 'matching') {
+        setupMatchingBoard();
+      } else {
+        setupMcqQuestion(mode);
+      }
+    }
+
+    function setupMatchingBoard() {
+      const pool = [...getActiveKanaSetItems()].sort(() => Math.random() - 0.5).slice(0, 6);
+      const script = document.getElementById('kset-script')?.value || 'hiragana';
+      matchPairs = pool.map(k => ({
+        id: k.id,
+        glyph: script === 'katakana' ? k.k : k.h,
+        romaji: k.r,
+        matched: false
+      }));
+      matchSelectedLeft = null;
+      matchSelectedRight = null;
+      matchMatchedCount = 0;
+      document.getElementById('match-status').textContent = '';
+      renderMatchingBoard();
+    }
+
+    function renderMatchingBoard() {
+      const left = document.getElementById('match-left-col');
+      const right = document.getElementById('match-right-col');
+      if (!left || !right) return;
+      const rightOrder = [...matchPairs].sort((a, b) => a.romaji.localeCompare(b.romaji));
+      left.innerHTML = matchPairs.map(p =>
+        `<button class="match-tile font-kana text-xl ${p.matched ? 'matched' : ''} ${matchSelectedLeft === p.id ? 'selected' : ''}" data-mleft="${p.id}" ${p.matched ? 'disabled' : ''}>${p.glyph}</button>`
+      ).join('');
+      right.innerHTML = rightOrder.map(p =>
+        `<button class="match-tile font-mono text-sm ${p.matched ? 'matched' : ''} ${matchSelectedRight === p.id ? 'selected' : ''}" data-mright="${p.id}" ${p.matched ? 'disabled' : ''}>${p.romaji}</button>`
+      ).join('');
+      document.getElementById('match-progress').textContent = `${matchMatchedCount}/${matchPairs.length}`;
+
+      left.querySelectorAll('[data-mleft]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          matchSelectedLeft = btn.dataset.mleft;
+          const pair = matchPairs.find(x => x.id === matchSelectedLeft);
+          if (pair && state.kdrillAudio) speakJapanese(pair.glyph);
+          evaluateMatchSelection();
+        });
+      });
+      right.querySelectorAll('[data-mright]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          matchSelectedRight = btn.dataset.mright;
+          evaluateMatchSelection();
+        });
+      });
+    }
+
+    function evaluateMatchSelection() {
+      if (!matchSelectedLeft || !matchSelectedRight) {
+        renderMatchingBoard();
+        return;
+      }
+      if (matchSelectedLeft === matchSelectedRight) {
+        const pair = matchPairs.find(x => x.id === matchSelectedLeft);
+        if (pair && !pair.matched) {
+          pair.matched = true;
+          matchMatchedCount += 1;
+          recordAttempt(pair.id, true, 700);
+          playChime('hit');
+          document.getElementById('match-status').textContent = `Matched ${pair.glyph} = ${pair.romaji}`;
+        }
+        matchSelectedLeft = null;
+        matchSelectedRight = null;
+        renderMatchingBoard();
+        if (matchMatchedCount === matchPairs.length) {
+          document.getElementById('match-status').textContent = 'Board cleared! Shuffling next set...';
+          setTimeout(setupMatchingBoard, 900);
+        }
+      } else {
+        recordAttempt(matchSelectedLeft, false, null);
+        playChime('miss');
+        document.getElementById('match-status').textContent = 'Mismatch — try again!';
+        matchSelectedLeft = null;
+        matchSelectedRight = null;
+        renderMatchingBoard();
+      }
+    }
+
+    function setupMcqQuestion(mode) {
+      const setItems = getActiveKanaSetItems();
+      const target = setItems[Math.floor(Math.random() * setItems.length)];
+      const distractors = [...KANA_DATA].filter(k => k.id !== target.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      const choices = [target, ...distractors].sort(() => Math.random() - 0.5);
+      mcqCurrent = { mode, target, choices };
+
+      const isK2R = mode === 'k2r';
+      const glyph = getKanaGlyph(target);
+      document.getElementById('mcq-direction-label').textContent = isK2R ? 'Nhìn Kana – Chọn Romaji' : 'Nhìn Romaji – Chọn Kana';
+      document.getElementById('mcq-prompt').textContent = isK2R ? glyph : target.r;
+      document.getElementById('mcq-hint').textContent = state.kdrillHint && !isK2R ? `Category: ${target.cat}` : '';
+      document.getElementById('mcq-feedback').textContent = '';
+
+      if (state.kdrillAudio && isK2R) speakJapanese(glyph);
+
+      const optsEl = document.getElementById('mcq-options');
+      optsEl.innerHTML = choices.map(c =>
+        `<button class="btn py-3 ${isK2R ? 'font-mono text-base' : 'font-kana text-2xl'}" data-mcq-id="${c.id}">${isK2R ? c.r : getKanaGlyph(c)}</button>`
+      ).join('');
+
+      optsEl.querySelectorAll('[data-mcq-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ok = btn.dataset.mcqId === target.id;
+          recordAttempt(target.id, ok, 650);
+          if (ok) {
+            drillStreak += 1;
+            playChime('hit');
+            document.getElementById('mcq-feedback').textContent = `Correct! ${target.h}/${target.k} = ${target.r}`;
+            setTimeout(() => setupMcqQuestion(mode), 550);
+          } else {
+            drillStreak = 0;
+            playChime('miss');
+            document.getElementById('mcq-feedback').textContent = `Expected: ${target.r} (${target.h}/${target.k})`;
+          }
+          document.getElementById('drill-streak').textContent = drillStreak;
+        });
+      });
+    }
+
+    // Zen Word Packs
+    function getActiveZenPack() {
+      return (state.zenPacks || BUILTIN_ZEN_PACKS).find(p => p.id === state.activeZenPackId) || BUILTIN_ZEN_PACKS[0];
+    }
+
+    function renderZenPackSelect() {
+      const sel = document.getElementById('zen-pack-select');
+      if (!sel) return;
+      const packs = state.zenPacks || BUILTIN_ZEN_PACKS;
+      sel.innerHTML = packs.map(p => `<option value="${p.id}" ${p.id === state.activeZenPackId ? 'selected' : ''}>${p.name} (${p.words.length})</option>`).join('');
+      const isBuiltin = BUILTIN_ZEN_PACKS.some(b => b.id === state.activeZenPackId);
+      const delBtn = document.getElementById('zen-delete-pack-btn');
+      if (delBtn) delBtn.classList.toggle('hidden', isBuiltin);
+    }
+
+    function parseZenWordsText(raw) {
+      return raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+        const sep = line.includes('|') ? '|' : ',';
+        const parts = line.split(sep).map(s => s.trim());
+        return { kana: parts[0] || '', romaji: (parts[1] || '').toLowerCase(), meaning: parts[2] || '' };
+      }).filter(w => w.kana && w.romaji);
+    }
+
+    // Patch renderZen to use active pack
+    const origRenderZen = renderZen;
+    renderZen = function() {
+      renderZenPackSelect();
+      const pack = getActiveZenPack();
+      const words = pack.words && pack.words.length ? pack.words : ZEN_WORDS;
+      const w = words[zenIdx % words.length];
+      document.getElementById('zen-prompt').textContent = w.kana;
+      const mEl = document.getElementById('zen-meaning');
+      if (mEl) mEl.textContent = w.meaning || '';
+      document.getElementById('zen-romaji').textContent = zenHints ? w.romaji : '•••';
+      zenStart = performance.now();
+    };
+
+    // Patch Anki renderAnki for Hay nhầm filter, confusion badge, and Vietnamese due label
+    const origRenderAnki = renderAnki;
+    renderAnki = function() {
+      origRenderAnki();
+      const allCards = state.decks.flatMap(d => d.cards);
+      const confCount = allCards.filter(c => c.confusion).length;
+      const cCountEl = document.getElementById('anki-confusion-count');
+      if (cCountEl) cCountEl.textContent = confCount;
+
+      const deck = getActiveDeck();
+      const now = Date.now();
+      let pool = deck.cards.filter(c => (c.due || 0) <= now);
+      if (state.ankiFilter === 'confusion') {
+        pool = deck.cards.filter(c => c.confusion);
+      }
+      document.getElementById('anki-due-count').textContent = `Đến hạn ôn: ${pool.length}`;
+      activeAnkiCard = pool[0] || deck.cards[0] || null;
+
+      const badge = document.getElementById('anki-confusion-badge');
+      if (badge) badge.classList.toggle('hidden', !(activeAnkiCard && activeAnkiCard.confusion));
+      if (activeAnkiCard) {
+        document.getElementById('anki-front').textContent = activeAnkiCard.front;
+        document.getElementById('anki-reading').textContent = activeAnkiCard.reading || '';
+        document.getElementById('anki-back').textContent = activeAnkiCard.back;
+        document.getElementById('anki-note').textContent = activeAnkiCard.note || '';
+      }
+    };
+
+    function bindV2Events() {
+      // Custom Set Builder toggle
+      document.getElementById('matrix-builder-toggle')?.addEventListener('click', () => {
+        builderMode = !builderMode;
+        document.getElementById('matrix-builder-panel')?.classList.toggle('hidden', !builderMode);
+        document.getElementById('matrix-builder-toggle')?.classList.toggle('btn-active', builderMode);
+        showToast(builderMode ? 'Builder ON: click kana tiles to select.' : 'Builder OFF.');
+      });
+      document.getElementById('builder-clear-btn')?.addEventListener('click', () => {
+        builderSelectedIds.clear();
+        document.getElementById('builder-count').textContent = '0';
+        document.querySelectorAll('.kana-cell.builder-selected').forEach(el => el.classList.remove('builder-selected'));
+      });
+      document.getElementById('builder-save-btn')?.addEventListener('click', () => {
+        const name = (document.getElementById('builder-set-name').value || '').trim() || `Custom Set ${state.customKanaSets.length + 1}`;
+        if (!builderSelectedIds.size) { showToast('Select at least 1 kana first.'); return; }
+        const newSet = { id: `cset-${Date.now()}`, name, ids: [...builderSelectedIds] };
+        state.customKanaSets.push(newSet);
+        state.activeKanaSetId = newSet.id;
+        saveState();
+        renderKanaSetControls();
+        showToast(`Saved "${name}" (${newSet.ids.length} kana).`);
+      });
+      document.getElementById('builder-drill-btn')?.addEventListener('click', () => {
+        if (!builderSelectedIds.size) { showToast('Select kana first.'); return; }
+        const tempSet = { id: `cset-${Date.now()}`, name: 'Quick Builder Drill', ids: [...builderSelectedIds] };
+        state.customKanaSets.push(tempSet);
+        state.activeKanaSetId = tempSet.id;
+        saveState();
+        renderKanaSetControls();
+        switchMode('drill');
+        initKDrillMode();
+      });
+
+      // Intercept matrix tile clicks when in builder mode
+      document.getElementById('kana-matrix-grid')?.addEventListener('click', e => {
+        if (!builderMode) return;
+        const cell = e.target.closest('.kana-cell');
+        if (!cell) return;
+        e.stopImmediatePropagation();
+        const id = cell.dataset.kanaId;
+        if (builderSelectedIds.has(id)) {
+          builderSelectedIds.delete(id);
+          cell.classList.remove('builder-selected');
+        } else {
+          builderSelectedIds.add(id);
+          cell.classList.add('builder-selected');
+        }
+        document.getElementById('builder-count').textContent = String(builderSelectedIds.size);
+      }, true);
+
+      // Drill Set Selector & 4 modes
+      document.getElementById('kset-select')?.addEventListener('change', e => {
+        state.activeKanaSetId = e.target.value;
+        saveState();
+        renderKanaSetControls();
+        initKDrillMode();
+      });
+      document.getElementById('kset-script')?.addEventListener('change', () => initKDrillMode());
+      document.getElementById('kset-delete-custom-btn')?.addEventListener('click', () => {
+        state.customKanaSets = (state.customKanaSets || []).filter(s => s.id !== state.activeKanaSetId);
+        state.activeKanaSetId = BUILTIN_KANA_SETS[0].id;
+        saveState();
+        renderKanaSetControls();
+        initKDrillMode();
+      });
+      document.getElementById('kdrill-audio-toggle')?.addEventListener('click', e => {
+        state.kdrillAudio = !state.kdrillAudio;
+        e.target.textContent = state.kdrillAudio ? '🔊 Audio: ON' : '🔇 Audio: OFF';
+        e.target.classList.toggle('btn-active', state.kdrillAudio);
+        saveState();
+      });
+      document.getElementById('kdrill-hint-toggle')?.addEventListener('click', e => {
+        state.kdrillHint = !state.kdrillHint;
+        e.target.textContent = state.kdrillHint ? '💡 Romaji Hint: ON' : '💡 Romaji Hint: OFF';
+        e.target.classList.toggle('btn-active', state.kdrillHint);
+        saveState();
+        initKDrillMode();
+      });
+      document.querySelectorAll('.kdrill-mode-btn').forEach(b => {
+        b.addEventListener('click', () => setKDrillMode(b.dataset.kmode));
+      });
+      document.getElementById('match-reset-btn')?.addEventListener('click', setupMatchingBoard);
+
+      // Zen Pack controls
+      document.getElementById('zen-pack-select')?.addEventListener('change', e => {
+        state.activeZenPackId = e.target.value;
+        zenIdx = 0;
+        saveState();
+        renderZen();
+      });
+      document.getElementById('zen-delete-pack-btn')?.addEventListener('click', () => {
+        state.zenPacks = (state.zenPacks || []).filter(p => p.id !== state.activeZenPackId);
+        state.activeZenPackId = BUILTIN_ZEN_PACKS[0].id;
+        zenIdx = 0;
+        saveState();
+        renderZen();
+      });
+      const zenModal = document.getElementById('zen-import-modal');
+      document.getElementById('zen-import-btn')?.addEventListener('click', () => zenModal.classList.remove('hidden'));
+      document.getElementById('zen-modal-close')?.addEventListener('click', () => zenModal.classList.add('hidden'));
+      document.getElementById('zen-modal-cancel')?.addEventListener('click', () => zenModal.classList.add('hidden'));
+      document.getElementById('zen-pack-file')?.addEventListener('change', async e => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const txt = await f.text();
+        document.getElementById('zen-pack-textarea').value = txt;
+        if (!document.getElementById('zen-pack-name').value) {
+          document.getElementById('zen-pack-name').value = f.name.replace(/\.[^.]+$/, '');
+        }
+      });
+      document.getElementById('zen-modal-save')?.addEventListener('click', () => {
+        const name = (document.getElementById('zen-pack-name').value || '').trim() || 'Custom Zen Pack';
+        const words = parseZenWordsText(document.getElementById('zen-pack-textarea').value || '');
+        if (!words.length) { showToast('Enter at least 1 valid word.'); return; }
+        const pack = { id: `zen-${Date.now()}`, name, words };
+        state.zenPacks.push(pack);
+        state.activeZenPackId = pack.id;
+        zenIdx = 0;
+        saveState();
+        zenModal.classList.add('hidden');
+        renderZen();
+        showToast(`Saved "${name}" (${words.length} words).`);
+      });
+
+      // Anki Add Card & Filters
+      const ankiModal = document.getElementById('anki-card-modal');
+      document.getElementById('anki-add-card-btn')?.addEventListener('click', () => {
+        const sel = document.getElementById('anki-new-deck');
+        sel.innerHTML = state.decks.map(d => `<option value="${d.id}" ${d.id === state.activeDeckId ? 'selected' : ''}>${d.name}</option>`).join('');
+        ankiModal.classList.remove('hidden');
+      });
+      document.getElementById('anki-modal-close')?.addEventListener('click', () => ankiModal.classList.add('hidden'));
+      document.getElementById('anki-modal-cancel')?.addEventListener('click', () => ankiModal.classList.add('hidden'));
+      document.getElementById('anki-modal-save')?.addEventListener('click', () => {
+        const deckId = document.getElementById('anki-new-deck').value;
+        const front = document.getElementById('anki-new-front').value.trim();
+        const reading = document.getElementById('anki-new-reading').value.trim();
+        const back = document.getElementById('anki-new-back').value.trim();
+        const note = document.getElementById('anki-new-note').value.trim();
+        const confusion = document.getElementById('anki-new-confusion').checked;
+        if (!front || !back) { showToast('Front and Back are required.'); return; }
+        const deck = state.decks.find(d => d.id === deckId) || getActiveDeck();
+        deck.cards.unshift({ id: `c-${Date.now()}`, front, reading, back, note, confusion, reps: 0, interval: 0, ease: 2.5, due: 0 });
+        state.activeDeckId = deck.id;
+        saveState();
+        ankiModal.classList.add('hidden');
+        document.getElementById('anki-new-front').value = '';
+        document.getElementById('anki-new-reading').value = '';
+        document.getElementById('anki-new-back').value = '';
+        document.getElementById('anki-new-note').value = '';
+        document.getElementById('anki-new-confusion').checked = false;
+        renderAnki();
+        showToast('Card added!');
+      });
+
+      document.getElementById('anki-filter-all-btn')?.addEventListener('click', () => {
+        state.ankiFilter = 'all';
+        document.getElementById('anki-filter-all-btn').classList.add('btn-active');
+        document.getElementById('anki-filter-confusion-btn').classList.remove('btn-active');
+        renderAnki();
+      });
+      document.getElementById('anki-filter-confusion-btn')?.addEventListener('click', () => {
+        state.ankiFilter = 'confusion';
+        document.getElementById('anki-filter-confusion-btn').classList.add('btn-active');
+        document.getElementById('anki-filter-all-btn').classList.remove('btn-active');
+        renderAnki();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderKanaSetControls();
+      renderZenPackSelect();
+      bindV2Events();
+    });
+
   </script>
 </body>
 </html>
